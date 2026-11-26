@@ -125,7 +125,7 @@ read_inputs() {
     EDITION="${EDITION:-${1:-}}"
     [[ -n "$EDITION" ]] || die "no edition given (e.g.: bash build-iso/build-iso.sh kde)"
 
-    # A selector; resolve_kernel turns it into linux612, linux-xanmod or linux-big72.
+    # A selector; resolve_kernel turns it into linux612 or linux-big72.
     KERNEL="${KERNEL:-big}"
     # The video driver: big is mesa-big, from the BigLinux repositories;
     # manjaro keeps the profile's Manjaro mesa.
@@ -316,12 +316,6 @@ resolve_kernel() {
             KERNEL_NAME=$(curl -fsS https://raw.githubusercontent.com/biglinux/linux-latest/stable/PKGBUILD \
                 | awk -F= '/^kernelver=/{print $2}')
             ;;
-        xanmod | xanmod-lts)
-            # BigLinux packages these as linux-xanmod / linux-xanmod-lts, with
-            # the same module set the placeholders expand to. The version is
-            # only known after the build, from the .pkgs list.
-            KERNEL_NAME="-${KERNEL}"
-            ;;
         big)
             # linux-big is a meta package whose version is the current series
             # (1:7.2 -> linux-big72, with linux-big72-headers, -nvidia, ...).
@@ -334,9 +328,9 @@ resolve_kernel() {
             version=${version#*:}
             KERNEL_NAME="-big${version//./}"
             ;;
-        *) die "unsupported kernel selector: $KERNEL (use oldlts, lts, latest, xanmod, xanmod-lts or big)" ;;
+        *) die "unsupported kernel selector: $KERNEL (use big, lts, latest or oldlts)" ;;
     esac
-    [[ "$KERNEL_NAME" =~ ^[0-9][0-9][0-9]?$ || "$KERNEL_NAME" == -xanmod* || "$KERNEL_NAME" =~ ^-big[0-9]+$ ]] \
+    [[ "$KERNEL_NAME" =~ ^[0-9][0-9][0-9]?$ || "$KERNEL_NAME" =~ ^-big[0-9]+$ ]] \
         || die "could not resolve '$KERNEL' to a kernel version (got: '$KERNEL_NAME')"
     msg "Kernel package: linux${KERNEL_NAME}"
 }
@@ -650,7 +644,7 @@ patch_manjaro_tools() {
     sed -i "s|profile_dir=.*|profile_dir=\"$PROFILE_PATH_EDITION\"|" "$iso"
 
     # The profile decides the kernel; manjaro-tools' own check reads a digit
-    # out of the package name and would reject linux-xanmod.
+    # out of the package name and would reject linux-big72.
     sed -i '/\${iso_kernel}/s/^/#/' "$iso"
 
     # Live volume label; must match the misolabel set in configure_profile.
@@ -809,17 +803,18 @@ add_community_testing_to_profile() {
 
 # Replaces the profile's Manjaro mesa, after the package lists are assembled.
 swap_mesa() {
-    # Off by default; the TKG mesa swap of the old latest/xanmod ISOs. The local
+    # Off by default; the TKG mesa swap of the old latest ISOs. The local
     # generator (gitrepo / Build ISO GUI) never does this, so it stays behind a
-    # flag that only a pipeline sets. Only the bleeding-edge kernels ever
-    # shipped it, and which those are is decided here rather than by each caller.
-    # Where it applies it takes the place of MESA.
+    # flag that only a pipeline sets. Only the latest kernel ever shipped it,
+    # and that is decided here rather than by each caller. Where it applies it
+    # takes the place of MESA.
     local mesa_tkg=false
     if [[ "${MESA_TKG:-false}" == "true" ]]; then
-        case "$KERNEL" in
-            latest | xanmod | xanmod-lts) mesa_tkg=true ;;
-            *) msg "MESA_TKG ignored: no TKG mesa build for kernel selector $KERNEL" ;;
-        esac
+        if [[ "$KERNEL" == "latest" ]]; then
+            mesa_tkg=true
+        else
+            msg "MESA_TKG ignored: no TKG mesa build for kernel selector $KERNEL"
+        fi
     fi
 
     # Either mesa replaces the stock one: adding the packages is not enough, the
@@ -969,15 +964,8 @@ collect_output() {
     [[ -n "$iso_path" ]] || die "buildiso finished but produced no ISO"
 
     # The kernel id is always the last _-separated token of the ISO name:
-    # k612, k71, big72, and xanmod71 or xanmodlts71 (the version read from the .pkgs list).
-    if [[ "$KERNEL_NAME" == -xanmod* ]]; then
-        local xan_ver
-        [[ -n "$pkgs_path" ]] || die "no .pkgs list to read the ${KERNEL} version from"
-        xan_ver=$(awk -v pkg="linux${KERNEL_NAME}" \
-            '$1 == pkg {split($2, a, "."); print a[1] a[2]; exit}' "$pkgs_path")
-        [[ -n "$xan_ver" ]] || die "linux${KERNEL_NAME} not found in $pkgs_path"
-        kernel_suffix="${KERNEL//-/}${xan_ver}"
-    elif [[ "$KERNEL_NAME" == -big* ]]; then
+    # k612, k71 or big72.
+    if [[ "$KERNEL_NAME" == -big* ]]; then
         kernel_suffix="${KERNEL_NAME#-}"
     else
         kernel_suffix="k${KERNEL_NAME}"

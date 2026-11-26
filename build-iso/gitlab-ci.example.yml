@@ -12,7 +12,7 @@ build-iso:
   timeout: 4h
   variables:
     EDITION: kde          # profile to build
-    KERNEL: big           # big | oldlts | lts | latest | xanmod | xanmod-lts
+    KERNEL: big           # big | lts | latest | oldlts
     MANJARO_BRANCH: stable
     BIGLINUX_BRANCH: stable
   script:

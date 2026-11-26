@@ -110,4 +110,4 @@ def test_unknown_selector_lists_big(tmp_path):
     proc = resolve("bigger", tmp_path)
 
     assert proc.returncode != 0
-    assert "or big" in proc.stderr
+    assert "use big, lts, latest or oldlts" in proc.stderr

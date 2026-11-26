@@ -106,7 +106,7 @@ Stage by stage, in the order `main()` runs them:
 
 | Stage | What it does | Why it has to exist |
 |:---|:---|:---|
-| `resolve_kernel` | turns `big` / `lts` / `latest` / `xanmod` into a real package name (`linux-big72`, `linux612`, `linux-xanmod`) | the profiles carry the placeholder `KERNEL`, not a version, so a kernel bump needs no commit |
+| `resolve_kernel` | turns `big` / `lts` / `latest` / `oldlts` into a real package name (`linux-big72`, `linux612`) | the profiles carry the placeholder `KERNEL`, not a version, so a kernel bump needs no commit |
 | `prepare_host` | installs the build tools and keyrings, creates loop devices, writes `manjaro-tools.conf` | the container is disposable and ships none of this |
 | `configure_build_repos` | adds the BigLinux repositories to the *build* pacman config, drops the profile's `user-repos.conf`, sets the compression | the chroots must be able to install our packages, not only Manjaro's — from one list, since manjaro-tools concatenates the profile's onto this one and pacman rejects the repeats |
 | `patch_manjaro_tools` | edits `util-iso.sh` / `util-iso-image.sh`: profile path, volume label, kernel check, image cleanups, live-user fix | none of these have a configuration knob upstream |
@@ -156,7 +156,7 @@ release build:
 | Variable | Default | Meaning |
 |:---|:---|:---|
 | `EDITION` (or `$1`) | — | **required.** Profile to build (`kde`, `xivastudio`, …) |
-| `KERNEL` | `big` | `big` \| `oldlts` \| `lts` \| `latest` \| `xanmod` \| `xanmod-lts` |
+| `KERNEL` | `big` | `big` \| `lts` \| `latest` \| `oldlts` |
 | `MESA` | `big` | video driver: `big` swaps Manjaro's mesa and the drivers split out of it for `mesa-big` and `lib32-mesa-big`; `manjaro` keeps the profile's lists |
 | `MANJARO_BRANCH` | `stable` | `stable` \| `testing` \| `unstable` |
 | `BIGLINUX_BRANCH` | `stable` | `stable` \| `testing` \| `development` (additive: testing sits *above* stable) |
@@ -169,7 +169,7 @@ release build:
 | `BUILD_MIRROR` | `http://mirrors.manjaro.org/repo` | the one mirror the whole Manjaro package set comes from; trailing slashes are stripped |
 | `BIGLINUX_REPO_HOST` | `packages.biglinux.com.br` | host of the BigLinux repositories (`biglinux-priority`, `-testing`, `-stable`, `-extra`) |
 | `COMMUNITY_REPO_HOST` | `repo.communitybig.org` | same for the community repositories (`community-testing`, `-stable`, `-extra`) |
-| `MESA_TKG` | `false` | swap mesa for the TKG builds, on `latest` / `xanmod*` only, in place of `MESA` (see `swap_mesa`) |
+| `MESA_TKG` | `false` | swap mesa for the TKG builds, on `latest` only, in place of `MESA` (see `swap_mesa`) |
 
 > [!NOTE]
 > Every BigLinux and community section, in the build and in the installed system,
@@ -195,7 +195,6 @@ release build:
 | `lts` | kernel.org's longterm feed, newest entry | `linux612`, … |
 | `oldlts` | kernel.org's longterm feed, second entry | the previous longterm |
 | `latest` | the `linux-latest` meta package's `kernelver` | `linux71`, … |
-| `xanmod`, `xanmod-lts` | fixed names | `linux-xanmod[-lts]` |
 | `big` | the version of the `linux-big` meta package in the BigLinux repositories (testing above stable on a testing build) | `linux-big72`, … |
 
 Whatever comes out fills the `KERNEL` placeholders in the `Packages-*` files. So
@@ -211,7 +210,7 @@ place that decides it. The publishers move the file; none of them renames it.
   product        tier              date         kernel id
   ────────       ──────────────    ──────────   ─────────
   biglinux   _DEVELOPMENT_gnome _  2026-07-31 _ k612       .iso
-  └ distro or     └ empty for a       └ from      └ k612, xanmod71, big72
+  └ distro or     └ empty for a       └ from      └ k612, k71, big72
     xivastudio      release             RELEASE_TAG
 ```
 
@@ -286,7 +285,7 @@ receives the testing packages their testing ISO was built with.
 
 The mesa swap has no script of its own: `swap_mesa`, called from
 `configure_profile`, installs `mesa-big` (`MESA=big`) or the TKG builds
-(`MESA_TKG=true`, limited to `latest` / `xanmod*`).
+(`MESA_TKG=true`, limited to `latest`).
 
 ---
 
@@ -321,5 +320,4 @@ shellcheck -x build-iso/*.sh       # must be clean
 | **Packages older than expected** | The entire Manjaro package set comes from `BUILD_MIRROR` — `mkchroot` rewrites the mirrorlist down to that single URL. If that mirror lags, everything lags. Point `BUILD_MIRROR` at a fresh one. |
 | **`404` retrieving a package pacman just resolved** | The database and the package files disagreed: the database named a version the mirror no longer serves. The known cause was a trailing slash in `BUILD_MIRROR`, which turned every URL into `repo//stable/…` — behind a CDN, an empty path segment is a cache key of its own, and the `core.db` cached under it was weeks old. `read_inputs` strips trailing slashes now; check the `--> mirror:` line of the build log for any other `//`. |
 | **`could not register '<repo>' database (database already registered)`** | Two sections declared the same repository, and pacman kept the first. `append_build_repos` is the only place that may name one; if a profile ships a `user-repos.conf`, manjaro-tools concatenates it onto that same file. `configure_build_repos` deletes it for that reason. |
-| **xanmod version in the ISO name** | Only knowable *after* the build, so it is read back from the `.pkgs` list, producing names like `…_xanmod71.iso`. Not a bug, just chronology. |
 | **Black screen in the live session** | See `patch-live-setup.sh` above. The build is supposed to *fail* rather than produce one — so if you are looking at a black screen, somebody bypassed the engine. |

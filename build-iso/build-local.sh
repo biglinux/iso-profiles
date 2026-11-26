@@ -12,7 +12,7 @@
 #   ./build-iso/build-local.sh -m testing -b testing kde
 #
 # Usage: build-local.sh [options] <edition> [kernel]
-#   kernel: big (default) | oldlts | lts | latest | xanmod | xanmod-lts
+#   kernel: big (default) | lts | latest | oldlts
 #   -m <branch>   Manjaro branch: stable (default) | testing | unstable
 #   -b <branch>   BigLinux branch: stable (default) | testing
 #   -c <branch>   BigCommunity branch: stable (default) | testing

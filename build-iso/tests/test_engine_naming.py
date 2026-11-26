@@ -97,16 +97,6 @@ def test_the_name_keeps_the_date_when_the_tag_carries_a_time():
     )
 
 
-def test_a_xanmod_version_is_read_back_from_the_package_list(tmp_path):
-    pkgs = tmp_path / "built-pkgs.txt"
-    pkgs.write_text("linux-xanmod 7.1.4-1\n", encoding="utf-8")
-
-    name = published_name("xivastudio", "stable", "stable", kernel="xanmod",
-                          kernel_name="-xanmod", pkgs=pkgs)
-
-    assert name == "xivastudio_2026-07-31_xanmod71.iso"
-
-
 def test_big_iso_is_named_by_its_series():
     name = published_name("cinnamon", "stable", "stable", kernel="big", kernel_name="-big72")
 

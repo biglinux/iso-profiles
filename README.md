@@ -291,7 +291,7 @@ stage-by-stage walkthrough and the troubleshooting table are in
 > [!NOTE]
 > **`KERNEL` is a placeholder, not a package.**
 > `build-iso/build-iso.sh` expands `KERNEL-nvidia-580xx` into
-> `linux618-nvidia-580xx` (or `linux-xanmod-nvidia-580xx`) for the kernel being
+> `linux618-nvidia-580xx` (or `linux-big72-nvidia-580xx`) for the kernel being
 > built. Leave it as `KERNEL`. Helpfully "fixing" it to a real version pins the
 > ISO to that kernel until someone notices.
 
