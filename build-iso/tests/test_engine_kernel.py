@@ -106,8 +106,31 @@ def test_unreachable_repository_stops_build(tmp_path):
     assert "cannot download the biglinux-stable database" in proc.stderr
 
 
-def test_unknown_selector_lists_big(tmp_path):
-    proc = resolve("bigger", tmp_path)
+@pytest.mark.parametrize("branch,series", [("stable", "big72"), ("stable", "big73"), ("testing", "big74")])
+def test_named_series_resolves(tmp_path, branch, series):
+    database(tmp_path, "biglinux-stable", "linux-big-1:7.2-2", "linux-big72-7.2.15-5", "linux-big73-7.3.5-2")
+    database(tmp_path, "biglinux-testing", "linux-big74-7.4.0-1")
+
+    proc = resolve(series, tmp_path, branch=branch)
+
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == f"-{series}"
+
+
+def test_series_outside_branch_stops_build(tmp_path):
+    # Only its modules are in stable: linux-big74 itself is still in testing.
+    database(tmp_path, "biglinux-stable", "linux-big73-7.3.5-2", "linux-big74-headers-7.4.0-1")
+    database(tmp_path, "biglinux-testing", "linux-big74-7.4.0-1")
+
+    proc = resolve("big74", tmp_path)
 
     assert proc.returncode != 0
-    assert "use big, lts, latest or oldlts" in proc.stderr
+    assert "linux-big74 not found in the BigLinux stable repositories" in proc.stderr
+
+
+@pytest.mark.parametrize("selector", ["bigger", "big7x", "bi"])
+def test_unknown_selector_refused(tmp_path, selector):
+    proc = resolve(selector, tmp_path)
+
+    assert proc.returncode != 0
+    assert "unsupported kernel selector" in proc.stderr

@@ -328,7 +328,15 @@ resolve_kernel() {
             version=${version#*:}
             KERNEL_NAME="-big${version//./}"
             ;;
-        *) die "unsupported kernel selector: $KERNEL (use big, lts, latest or oldlts)" ;;
+        big[0-9]*)
+            # One series, named after its package: big73 -> linux-big73.
+            [[ "$KERNEL" =~ ^big[0-9]+$ ]] || die "unsupported kernel selector: $KERNEL"
+            if ! biglinux_package_version "linux-$KERNEL" >/dev/null; then
+                die "linux-$KERNEL not found in the BigLinux $BIGLINUX_BRANCH repositories"
+            fi
+            KERNEL_NAME="-$KERNEL"
+            ;;
+        *) die "unsupported kernel selector: $KERNEL (use big, big<series>, lts, latest or oldlts)" ;;
     esac
     [[ "$KERNEL_NAME" =~ ^[0-9][0-9][0-9]?$ || "$KERNEL_NAME" =~ ^-big[0-9]+$ ]] \
         || die "could not resolve '$KERNEL' to a kernel version (got: '$KERNEL_NAME')"
