@@ -12,11 +12,12 @@
 #   ./build-iso/build-local.sh -m testing -b testing kde
 #
 # Usage: build-local.sh [options] <edition> [kernel]
-#   kernel: oldlts | lts (default) | latest | xanmod | xanmod-lts | big (bigcommunity)
+#   kernel: big (default) | oldlts | lts | latest | xanmod | xanmod-lts
 #   -m <branch>   Manjaro branch: stable (default) | testing | unstable
 #   -b <branch>   BigLinux branch: stable (default) | testing
 #   -c <branch>   BigCommunity branch: stable (default) | testing
 #   -t            add [community-testing] above the BigLinux repositories (biglinux)
+#   -d <driver>   video driver: big (default, mesa-big) | manjaro (Manjaro's mesa)
 #   -o <dir>      output directory (default: ./output)
 #   -i <image>    container image (default depends on the distribution)
 #
@@ -35,14 +36,15 @@ usage() {
     exit "${1:-0}"
 }
 
-manjaroBranch=stable biglinuxBranch=stable communityBranch=stable communityTesting=false
+manjaroBranch=stable biglinuxBranch=stable communityBranch=stable communityTesting=false mesa=big
 outputDir="$PWD/output" image=""
-while getopts 'm:b:c:to:i:h' opt; do
+while getopts 'm:b:c:td:o:i:h' opt; do
     case "$opt" in
         m) manjaroBranch=$OPTARG ;;
         b) biglinuxBranch=$OPTARG ;;
         c) communityBranch=$OPTARG ;;
         t) communityTesting=true ;;
+        d) mesa=$OPTARG ;;
         o) outputDir=$OPTARG ;;
         i) image=$OPTARG ;;
         h) usage ;;
@@ -51,7 +53,7 @@ while getopts 'm:b:c:to:i:h' opt; do
 done
 shift $((OPTIND - 1))
 edition="${1:-}"
-kernel="${2:-lts}"
+kernel="${2:-big}"
 [[ -n "$edition" ]] || usage 1
 
 # Same detection the engine does, to pick the default container image.
@@ -97,7 +99,7 @@ trap 'rm -rf "$tmpDir"' EXIT
 echo "==> Copying the checkout to $tmpDir (your clone stays clean)"
 cp -a "$profilesRoot" "$tmpDir/iso-profiles"
 
-echo "==> Building $distroname/$edition (kernel=$kernel) with $engine using $image"
+echo "==> Building $distroname/$edition (kernel=$kernel mesa=$mesa) with $engine using $image"
 echo "==> The first build downloads a lot; expect 1-2 hours in total."
 # --user 0:0 because both build images declare USER builduser, and the engine
 # needs root: it patches manjaro-tools under /usr/lib and chroots into the
@@ -113,6 +115,7 @@ echo "==> The first build downloads a lot; expect 1-2 hours in total."
     -e BIGLINUX_BRANCH="$biglinuxBranch" \
     -e BIGCOMMUNITY_BRANCH="$communityBranch" \
     -e COMMUNITY_TESTING="$communityTesting" \
+    -e MESA="$mesa" \
     -e WORK_PATH=/build/output \
     "$image" \
     bash /build/iso-profiles/build-iso/build-iso.sh

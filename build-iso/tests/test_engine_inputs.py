@@ -26,7 +26,7 @@ def run_stages(profiles_root, *, args=(), **env):
     dumped = [
         "EDITION", "KERNEL", "MANJARO_BRANCH", "BIGLINUX_BRANCH",
         "BIGCOMMUNITY_BRANCH", "RELEASE_TAG", "WORK_PATH", "BUILD_MIRROR",
-        "BIGLINUX_REPO_HOST", "COMMUNITY_REPO_HOST", "UNIX_TIMESTAMP",
+        "BIGLINUX_REPO_HOST", "COMMUNITY_REPO_HOST", "UNIX_TIMESTAMP", "MESA",
         "DISTRONAME", "PROFILE_PATH_EDITION", "VOL_ID", "DISTRO_BRANCH",
     ]
     script = (
@@ -69,7 +69,8 @@ def community_profiles(tmp_path):
 def test_the_defaults_are_the_documented_ones(profiles):
     code, values, stderr = run_stages(profiles, EDITION="kde")
     assert code == 0, stderr
-    assert values["KERNEL"] == "lts"
+    assert values["KERNEL"] == "big"
+    assert values["MESA"] == "big"
     assert values["MANJARO_BRANCH"] == "stable"
     assert values["BIGLINUX_BRANCH"] == "stable"
     assert values["BIGCOMMUNITY_BRANCH"] == "stable"
@@ -150,6 +151,7 @@ def test_the_tier_branch_is_the_distributions_own(profiles, distro_env, branch_e
         ({}, "no edition given"),
         ({"EDITION": "nosuchedition"}, "profile not found"),
         ({"EDITION": "kde", "MANJARO_BRANCH": "nope"}, "unknown Manjaro branch"),
+        ({"EDITION": "kde", "MESA": "nvidia"}, "MESA must be big or manjaro"),
         ({"EDITION": "kde", "BIGLINUX_BRANCH": "unstable"}, "unknown BigLinux branch"),
         ({"EDITION": "kde", "BIGCOMMUNITY_BRANCH": "nope"}, "unknown BigCommunity branch"),
         ({"EDITION": "kde", "BUILD_MIRROR": "ftp://example.org"}, "must be an http(s) URL"),

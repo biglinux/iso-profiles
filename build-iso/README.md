@@ -106,7 +106,7 @@ Stage by stage, in the order `main()` runs them:
 
 | Stage | What it does | Why it has to exist |
 |:---|:---|:---|
-| `resolve_kernel` | turns `lts` / `latest` / `xanmod` into a real package name (`linux612`, `linux-xanmod`) | the profiles carry the placeholder `KERNEL`, not a version, so a kernel bump needs no commit |
+| `resolve_kernel` | turns `big` / `lts` / `latest` / `xanmod` into a real package name (`linux-big72`, `linux612`, `linux-xanmod`) | the profiles carry the placeholder `KERNEL`, not a version, so a kernel bump needs no commit |
 | `prepare_host` | installs the build tools and keyrings, creates loop devices, writes `manjaro-tools.conf` | the container is disposable and ships none of this |
 | `configure_build_repos` | adds the BigLinux repositories to the *build* pacman config, drops the profile's `user-repos.conf`, sets the compression | the chroots must be able to install our packages, not only Manjaro's — from one list, since manjaro-tools concatenates the profile's onto this one and pacman rejects the repeats |
 | `patch_manjaro_tools` | edits `util-iso.sh` / `util-iso-image.sh`: profile path, volume label, kernel check, image cleanups, live-user fix | none of these have a configuration knob upstream |
@@ -156,7 +156,8 @@ release build:
 | Variable | Default | Meaning |
 |:---|:---|:---|
 | `EDITION` (or `$1`) | — | **required.** Profile to build (`kde`, `xivastudio`, …) |
-| `KERNEL` | `lts` | `oldlts` \| `lts` \| `latest` \| `xanmod` \| `xanmod-lts` \| `big` |
+| `KERNEL` | `big` | `big` \| `oldlts` \| `lts` \| `latest` \| `xanmod` \| `xanmod-lts` |
+| `MESA` | `big` | video driver: `big` swaps Manjaro's mesa and the drivers split out of it for `mesa-big` and `lib32-mesa-big`; `manjaro` keeps the profile's lists |
 | `MANJARO_BRANCH` | `stable` | `stable` \| `testing` \| `unstable` |
 | `BIGLINUX_BRANCH` | `stable` | `stable` \| `testing` \| `development` (additive: testing sits *above* stable) |
 | `BIGCOMMUNITY_BRANCH` | `stable` | same, bigcommunity only |
@@ -168,7 +169,7 @@ release build:
 | `BUILD_MIRROR` | `http://mirrors.manjaro.org/repo` | the one mirror the whole Manjaro package set comes from; trailing slashes are stripped |
 | `BIGLINUX_REPO_HOST` | `packages.biglinux.com.br` | host of the BigLinux repositories (`biglinux-priority`, `-testing`, `-stable`, `-extra`) |
 | `COMMUNITY_REPO_HOST` | `repo.communitybig.org` | same for the community repositories (`community-testing`, `-stable`, `-extra`) |
-| `MESA_TKG` | `false` | swap mesa for the TKG builds, on `latest` / `xanmod*` only (see `configure_profile`) |
+| `MESA_TKG` | `false` | swap mesa for the TKG builds, on `latest` / `xanmod*` only, in place of `MESA` (see `swap_mesa`) |
 
 > [!NOTE]
 > Every BigLinux and community section, in the build and in the installed system,
@@ -195,7 +196,7 @@ release build:
 | `oldlts` | kernel.org's longterm feed, second entry | the previous longterm |
 | `latest` | the `linux-latest` meta package's `kernelver` | `linux71`, … |
 | `xanmod`, `xanmod-lts` | fixed names | `linux-xanmod[-lts]` |
-| `big` | fixed name, bigcommunity builds only | `linux-big` |
+| `big` | the version of the `linux-big` meta package in the BigLinux repositories (testing above stable on a testing build) | `linux-big72`, … |
 
 Whatever comes out fills the `KERNEL` placeholders in the `Packages-*` files. So
 `KERNEL-nvidia-580xx` becomes `linux612-nvidia-580xx` without anyone editing a
@@ -283,8 +284,9 @@ receives the testing packages their testing ISO was built with.
 
 </details>
 
-The TKG mesa swap has no script of its own: it is three commands inline in
-`configure_profile`, behind `MESA_TKG=true` and limited to `latest` / `xanmod*`.
+The mesa swap has no script of its own: `swap_mesa`, called from
+`configure_profile`, installs `mesa-big` (`MESA=big`) or the TKG builds
+(`MESA_TKG=true`, limited to `latest` / `xanmod*`).
 
 ---
 
