@@ -186,6 +186,7 @@ sources/
 │   └── overlays/root/ desktop/ live/   files shipped as-is
 └── editions/
     ├── kde/                      Desktop-add + special-commands.sh
+    │   └── overlays/root/ live/      KDE's own files, copied by special-commands.sh
     └── xivastudio/               same, plus its own trims
 ```
 
@@ -250,6 +251,7 @@ Paths relative to `sources/`.
 | Change a driver package | `common/Mhwd-add` / `common/Mhwd-remove` |
 | Ship a file in the installed system | `common/overlays/root/` |
 | Ship a file only in the live session | `common/overlays/live/` |
+| Ship a file in KDE only | `editions/kde/overlays/root/` (or `live/`) |
 | Add an edition | new dir in `editions/` with `Desktop-add`, then list it in `editions` in the workflow |
 
 Then: push → wait for the bot commit → build an ISO. In that order.

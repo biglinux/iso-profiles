@@ -19,6 +19,7 @@ MHWD = (
     "xf86-video-intel\nxf86-video-sisusb\nxf86-video-voodoo\nxf86-video-dummy\n"
     ">nonfree_x86_64 KERNEL-nvidia-open\nnvidia-prime\nxf86-video-amdgpu\n"
 )
+LIVE = "calamares\nbiglinux-livecd>=26.10.19-0000\nmemtest86+\n"
 
 
 def run_sections(tmp_path, source):
@@ -31,6 +32,17 @@ def run_sections(tmp_path, source):
     # The rest of a generated edition the script also edits.
     (generated.parent / "profile.conf").write_text(PROFILE, encoding="utf-8")
     (generated.parent / "Packages-Mhwd").write_text(MHWD, encoding="utf-8")
+    (generated.parent / "Packages-Live").write_text(LIVE, encoding="utf-8")
+    pam = generated.parent / "root-overlay/etc/pam.d/sddm"
+    pam.parent.mkdir(parents=True)
+    pam.write_text("#%PAM-1.0\n", encoding="utf-8")
+    for overlay in ("root", "live"):
+        common = generated.parent / f"{overlay}-overlay/etc/sddm.conf"
+        common.parent.mkdir(parents=True, exist_ok=True)
+        common.write_text("common\n", encoding="utf-8")
+        own = tmp_path / f"sources/editions/kde/overlays/{overlay}/etc/sddm.conf"
+        own.parent.mkdir(parents=True)
+        own.write_text(f"kde {overlay}\n", encoding="utf-8")
     proc = subprocess.run(
         ["bash", str(SCRIPT)], cwd=tmp_path, env={"PATH": "/usr/bin:/bin"},
         capture_output=True, text=True, check=False,
@@ -119,3 +131,18 @@ def test_kde_installs_drivers_without_mhwd(tmp_path):
         "xf86-video-amdgpu",
     ]
 
+
+def test_kde_keeps_wayland_only_changes(tmp_path):
+    """KDE's own SDDM configurations replace the common ones, the installed
+    system takes SDDM's own PAM file, and the Wayland-only live session needs a
+    newer biglinux-livecd. XivaStudio keeps the common versions, which is why
+    this is not in sources/common."""
+    sections = {header: "pkg" for header in SECTIONS}
+    proc, generated = run_sections(tmp_path, upstream_text(sections))
+    assert proc.returncode == 0, proc.stderr
+    live = (generated.parent / "Packages-Live").read_text(encoding="utf-8").splitlines()
+    assert live == ["calamares", "biglinux-livecd>=26.11.25-2022", "memtest86+"]
+    assert not (generated.parent / "root-overlay/etc/pam.d").exists()
+    for overlay in ("root", "live"):
+        sddm = generated.parent / f"{overlay}-overlay/etc/sddm.conf"
+        assert sddm.read_text(encoding="utf-8") == f"kde {overlay}\n"
