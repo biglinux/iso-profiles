@@ -25,16 +25,15 @@
 +        msg ":: Persistent storage cannot hold the system, keeping this session in RAM"
 +        unset cow_device
 +    fi
- 
--    mount -t overlay overlay -o lowerdir="${src}",upperdir="${upper_dir}",workdir="${work_dir}" "${newroot}${mnt}"
++
 +    base="/run/miso/overlay_root"
 +    mkdir -p "${base}/upper" "${base}/work"
 +    mount -t overlay overlay -o lowerdir="${src}",upperdir="${base}/upper",workdir="${base}/work" "${newroot}${mnt}"
 +}
 +
-+# Mounts the persistent filesystem. Ventoy exposes its backend file under the
-+# label it passes as cow_label; a filesystem that fails to mount leaves the
-+# session in RAM rather than stopping the boot.
++# Mounts the persistent filesystem named by cow_label or cow_device, which
++# Ventoy passes only when its menu selects a backend file. A filesystem that
++# fails to mount leaves the session in RAM rather than stopping the boot.
 +_mnt_persistent() {
 +    mkdir -p /run/miso/cowspace
 +    if ! poll_device "${cow_device}" 10 || ! mount -o "${cow_flags}" "${cow_device}" /run/miso/cowspace; then
@@ -53,7 +52,8 @@
 +        cow_directory="@sys/$(blkid -s UUID -o value "${misodevice}")/${arch}"
 +    fi
 +}
-+
+ 
+-    mount -t overlay overlay -o lowerdir="${src}",upperdir="${upper_dir}",workdir="${work_dir}" "${newroot}${mnt}"
 +# Home persists across ISO builds. Each home the image holds and @home lacks
 +# is copied in, so editions with different live users share one @home. The
 +# copy is renamed into place only once written out: a boot cut short retries
@@ -125,7 +125,7 @@
      # set mount handler for miso
      mount_handler="miso_mount_handler"
  }
-@@ -242,15 +307,18 @@
+@@ -242,15 +307,13 @@
          msg ":: Mounting /run/miso/copytoram (tmpfs) filesystem, size=${copytoram_size}"
          mkdir -p /run/miso/copytoram
          mount -t tmpfs -o "size=${copytoram_size}",mode=0755 copytoram /run/miso/copytoram
@@ -136,11 +136,6 @@
 -        echo $(readlink -f ${cow_device}) >> /run/miso/used_block_devices
 -        mount -o remount,rw "/run/miso/cowspace"
 -    else
-+    # Ventoy passes cow_label itself; a partition with the same label persists
-+    # the session without a boot option.
-+    if [[ -z "${cow_device}" && -e /dev/disk/by-label/vtoycow ]]; then
-+        cow_device="/dev/disk/by-label/vtoycow"
-+    fi
 +    [[ -n "${cow_device}" ]] && _mnt_persistent
 +
 +    if [[ -z "${cow_device}" ]]; then
@@ -149,7 +144,7 @@
          mount -t tmpfs -o "size=${cow_spacesize}",mode=0755 cowspace /run/miso/cowspace
      fi
      mkdir -p -m 0700 "/run/miso/cowspace/${cow_directory}"
-@@ -275,10 +343,11 @@
+@@ -275,10 +338,11 @@
              fi
          fi
      done

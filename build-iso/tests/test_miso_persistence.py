@@ -8,8 +8,15 @@ import pytest
 from conftest import SCRIPTS
 
 PATCH = SCRIPTS / "miso-persistence.patch"
-# The hook runs in busybox ash inside the initramfs.
-SHELL = ["busybox", "ash"] if shutil.which("busybox") else ["bash"]
+# The hook manjaro-tools installs, which buildiso patches.
+UPSTREAM_HOOK = Path("/etc/initcpio/hooks/miso")
+# The hook runs in the busybox ash mkinitcpio ships in the initramfs.
+if Path("/usr/lib/initcpio/busybox").exists():
+    SHELL = ["/usr/lib/initcpio/busybox", "ash"]
+elif shutil.which("busybox"):
+    SHELL = ["busybox", "ash"]
+else:
+    SHELL = ["bash"]
 
 
 def _patched_function(name: str) -> str:
@@ -112,3 +119,53 @@ def test_system_layer_falls_back_to_ram(tmp_path, fail_persistent, upper_dirs, c
     assert (tmp_path / "cow_device").read_text(encoding="utf-8") == cow_device_after
     # The live session reads this file as "the system layer is persistent".
     assert (run / "cow_directory").exists() == layer_named
+
+
+@pytest.mark.skipif(not UPSTREAM_HOOK.exists(), reason="manjaro-tools-iso-git is not installed")
+@pytest.mark.parametrize(
+    ("cow_label", "cowspace_mount"),
+    [
+        ("", "-t tmpfs -o size=256M,mode=0755 cowspace {run}/cowspace"),
+        ("cow_label=vtoycow\n", "-o defaults {labels}/vtoycow {run}/cowspace"),
+    ],
+)
+def test_persistence_only_when_asked(tmp_path, cow_label, cowspace_mount):
+    # A filesystem labelled vtoycow is attached in both cases: only cow_label,
+    # which Ventoy passes when its menu selects a backend, turns persistence on.
+    hook = tmp_path / "miso"
+    subprocess.run(
+        ["patch", "--batch", "--fuzz=0", "--silent", "-o", str(hook), str(UPSTREAM_HOOK), str(PATCH)],
+        check=True,
+    )
+    run = tmp_path / "run"
+    labels = tmp_path / "by-label"
+    labels.mkdir()
+    (labels / "BIGLINUXLIVE").touch()
+    (labels / "vtoycow").touch()
+    (tmp_path / "newroot").mkdir()
+    (run / "miso").mkdir(parents=True)
+    script = tmp_path / "boot.sh"
+    script.write_text(
+        "msg() { :; }\nsync() { :; }\nmountpoint() { return 0; }\npoll_device() { return 0; }\n"
+        "blkid() { echo 2026-10-03-12-00-00-00; }\n"
+        'mount() { printf "%s\\n" "$*" >> "$MOUNT_LOG"; }\n'
+        + hook.read_text(encoding="utf-8")
+        .replace("/run/miso", str(run))
+        .replace("/dev/disk/by-label", str(labels))
+        + f"arch=x86_64\nmisolabel=BIGLINUXLIVE\n{cow_label}"
+        + f'run_hook\nmiso_mount_handler "{tmp_path / "newroot"}"\n',
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        [*SHELL, str(script)],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": "/usr/bin:/bin", "MOUNT_LOG": str(tmp_path / "mounts")},
+    )
+
+    assert result.returncode == 0, result.stderr
+    mounts = (tmp_path / "mounts").read_text(encoding="utf-8").splitlines()
+    cowspace = [mount for mount in mounts if mount.endswith(f"{run}/cowspace")]
+    assert cowspace == [cowspace_mount.format(run=run, labels=labels)]

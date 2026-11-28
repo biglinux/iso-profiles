@@ -147,25 +147,28 @@ unbootable ISO.
 
 ## Persistent live sessions
 
-`miso-persistence.patch` keeps the live session on a filesystem labelled
-`vtoycow`, which is the label Ventoy uses for Arch-based systems. Ventoy exposes
-its backend file under that label, so the ISO needs no boot option. A partition
-with the same label works too, on another disk or on the same stick.
+`miso-persistence.patch` keeps the live session on the filesystem named by
+`cow_label` on the kernel command line. A plain boot uses none, even with such a
+filesystem attached. Ventoy passes `cow_label=vtoycow` only when its persistence
+menu selects a backend file; a partition takes `cow_label=<its label>` typed at
+the boot menu.
 
 | Path in the filesystem | Holds | Lifetime |
 |:---|:---|:---|
 | `@home` | `/home`; a user's home the image holds is copied in when missing | shared by every ISO |
 | `@sys/<ISO UUID>/<arch>` | the overlay `upper` and `work` directories | one per ISO build |
 
-The hook writes the layer of the running ISO to `/run/miso/cow_directory`. The
-live setup wizard reads it to offer removing the layers other builds left.
+When the system layer is persistent, the hook writes it to
+`/run/miso/cow_directory`. The live setup wizard reads it to offer removing the
+layers other builds left.
 
 `persist=home` on the kernel command line keeps only the home, with the system
 in RAM. btrfs is mounted with `compress-force=zstd:5`. A filesystem that is
 missing, does not mount or cannot hold an overlay layer (read-only, FAT,
 NTFS) leaves the session in RAM.
 
-On Ventoy, one backend serves every ISO:
+On Ventoy, one backend serves every ISO. `autosel` 0 starts without
+persistence unless the backend is picked within the three-second `timeout`:
 
 ```json
 {
@@ -173,7 +176,8 @@ On Ventoy, one backend serves every ISO:
         {
             "image": "/biglinux_2026-10-03_k618.iso",
             "backend": "/persistence/biglinux.dat",
-            "autosel": 1
+            "autosel": 0,
+            "timeout": 3
         }
     ]
 }
