@@ -20,20 +20,6 @@ smplayer
 smplayer-themes
 mpv
 strawberry
-
-## Kept for XivaStudio (gone from the KDE list it appends)
-wacomtablet
-kgamma
-numlockx
-xdg-user-dirs
-xorg-server
-xorg-twm
-xorg-xinit
-xorg-xkill
-xorg-mkfontscale
-xf86-input-elographics
-xf86-input-evdev
-xf86-input-libinput
 ## BigLinux
 big-parental-controls
 qbittorrent
