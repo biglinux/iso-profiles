@@ -310,7 +310,7 @@ prepare_host() {
         archiso btrfs-progs calamares calamares-tools cdrkit \
         manjaro-tools-base-git manjaro-tools-iso-git \
         manjaro-tools-pkg-git manjaro-tools-yaml-git \
-        mkinitcpio mktorrent squashfs-tools
+        mkinitcpio mktorrent patch squashfs-tools
 
     msg "Installing the pacman keyrings"
     rm -rf /tmp/biglinux-key
@@ -626,6 +626,11 @@ patch_manjaro_tools() {
 
     # manjaro-live-setup must produce a usable live home (see the script).
     bash "$scriptDir/patch-live-setup.sh"
+
+    # Persistent live sessions, on Ventoy or on a labelled partition. buildiso
+    # copies this hook into the initramfs (prepare_initcpio).
+    patch --batch --fuzz=0 --no-backup-if-mismatch /etc/initcpio/hooks/miso "$scriptDir/miso-persistence.patch"
+    assert_present '_mnt_persistent' /etc/initcpio/hooks/miso
 }
 
 #--- profile configuration ----------------------------------------------------
