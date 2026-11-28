@@ -609,9 +609,17 @@ patch_manjaro_tools() {
     sed -i "s/iso_label=.*/iso_label=${VOL_ID}/" "$iso"
     assert_present "iso_label=${VOL_ID}" "$iso"
 
-    # Enable plymouth and kms in the live initrd.
-    sed -i 's/keyboard keymap/keyboard keymap kms plymouth/g' /usr/share/manjaro-tools/mkinitcpio.conf
-    assert_present 'kms plymouth' /usr/share/manjaro-tools/mkinitcpio.conf
+    # Live initrd: plymouth draws on the firmware framebuffer (simpledrm), and
+    # the GPU drivers load from the root image. GRUB reads the initrd through
+    # the firmware, slowly on USB sticks: kms and miso_kms add every DRM driver
+    # and their firmware (nouveau alone brings 108 MB), and the PXE hooks every
+    # network driver, for boot modes the menu does not offer.
+    # zstd -19 is 2 MB larger than xz -9 and unpacks eight times faster.
+    sed -i -e 's/^HOOKS=.*/HOOKS=(base udev miso_shutdown miso miso_loop_mnt modconf block filesystems keyboard keymap plymouth)/' \
+        -e 's/^COMPRESSION=.*/COMPRESSION="zstd"\nCOMPRESSION_OPTIONS=(-19)/' \
+        /usr/share/manjaro-tools/mkinitcpio.conf
+    assert_present 'keymap plymouth)' /usr/share/manjaro-tools/mkinitcpio.conf
+    assert_present 'COMPRESSION_OPTIONS=(-19)' /usr/share/manjaro-tools/mkinitcpio.conf
 
     add_image_cleanups "$image" "$iso"
     keep_release_identity "$image"
