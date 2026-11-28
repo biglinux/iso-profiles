@@ -336,8 +336,13 @@ prepare_host() {
     # Loop and optical device nodes needed by mksquashfs/xorriso. A container
     # image ships no device nodes, and every one of these may already exist
     # when the runner passes the host's /dev through -- hence `|| true`.
+    # losetup takes the first free loop device, which on a host whose loop
+    # devices are all busy is one created during the build: nodes go past the
+    # ones the host has, with room for the few the build holds at once.
     mknod -m 660 /dev/sr0 b 11 0 2>/dev/null || true
-    for i in $(seq 0 7); do
+    local host_loops
+    host_loops=$(find /sys/class/block -maxdepth 1 -name 'loop[0-9]*' | wc -l)
+    for i in $(seq 0 $((host_loops + 7))); do
         mknod -m 660 "/dev/loop$i" b 7 "$i" 2>/dev/null || true
     done
     mknod -m 660 /dev/loop-control c 10 237 2>/dev/null || true
