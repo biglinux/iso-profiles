@@ -17,7 +17,8 @@ mystery divergence to debug at 2 a.m.
 
 ### 1. On your machine
 
-Needs `podman` or `docker`. Nothing is installed on your system — the build
+Needs `docker`, or `podman` run as root (`sudo`): rootless podman cannot mount
+the chroots. Nothing is installed on your system — the build
 happens inside the official container.
 
 From a clone of this repository — yours or upstream's, the commands are the same:

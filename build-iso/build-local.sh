@@ -69,10 +69,13 @@ else
     image="${image:-docker.io/xivastudio/biglinux_build_package:latest}"
 fi
 
-if command -v podman &>/dev/null; then
-    engine=podman
-elif command -v docker &>/dev/null; then
+# Docker first: its daemon runs as root. Rootless podman cannot mount devtmpfs
+# in the chroots buildiso creates, so it is used only as root.
+if command -v docker &>/dev/null; then
     engine=docker
+elif command -v podman &>/dev/null; then
+    ((EUID == 0)) || die "podman must run as root to build an ISO: use sudo, or install docker"
+    engine=podman
 else
     die "neither podman nor docker found"
 fi
@@ -95,7 +98,11 @@ copyParent=$(cd "$profilesRoot/.." && pwd)
 tmpDir=$(mktemp -d "$copyParent/.build-iso-local.XXXXXX")
 trap 'rm -rf "$tmpDir"' EXIT
 echo "==> Copying the checkout to $tmpDir (your clone stays clean)"
-cp -a "$profilesRoot" "$tmpDir/iso-profiles"
+# Without the output directory: it holds every ISO built so far, gigabytes the
+# engine never reads.
+mkdir "$tmpDir/iso-profiles"
+tar -C "$profilesRoot" --exclude=./output --exclude="./${outputDir#"$profilesRoot"/}" -cf - . |
+    tar -C "$tmpDir/iso-profiles" -xf -
 
 echo "==> Building $distroname/$edition (kernel=$kernel) with $engine using $image"
 echo "==> The first build downloads a lot; expect 1-2 hours in total."
@@ -104,7 +111,16 @@ echo "==> The first build downloads a lot; expect 1-2 hours in total."
 # images it builds. Without it the build stops at the engine's first check,
 # after pulling the whole image. The GitHub workflow gets root from the
 # container job, and gitrepo passes the same flag.
-"$engine" run --rm --privileged --user 0:0 \
+#
+# The work and cache directories are anonymous volumes, as in gitrepo: buildiso
+# stacks overlay mounts there, and the container's own overlay root cannot be
+# an overlay upperdir. --rm removes the volumes with the container.
+#
+# --cpu-shares 2 is cgroup cpu.weight 1: the build keeps every idle core and
+# yields them to whatever the person is using.
+"$engine" run --rm --privileged --user 0:0 --cpu-shares 2 \
+    --mount type=volume,destination=/var/lib/manjaro-tools/buildiso \
+    --mount type=volume,destination=/var/cache/manjaro-tools/iso \
     -v "$tmpDir/iso-profiles:/build/iso-profiles" \
     -v "$outputDir:/build/output" \
     -e EDITION="$edition" \
