@@ -186,6 +186,7 @@ sources/
 │   └── overlays/root/ desktop/ live/   files shipped as-is
 └── editions/
     ├── kde/                      Desktop-add + special-commands.sh
+    │   └── overlays/root/ live/      KDE's own files, copied by special-commands.sh
     └── xivastudio/               same, plus its own trims
 ```
 
@@ -225,10 +226,10 @@ There is always one. `Packages-Desktop` has no Manjaro base of its own, so
 `Desktop-add` is **written over it** rather than appended to it.
 
 That is not the whole story either: `editions/kde/special-commands.sh` then
-grafts four sections copied verbatim out of Manjaro's own KDE profile —
-`## Printing`, `## Xorg Server and Graphics`, `## Xorg Input Drivers` and
-`## Misc`. Which means `xorg-server` and the entire printing stack are *not* in
-`Desktop-add`, they arrive from upstream.
+grafts three sections copied verbatim out of Manjaro's own KDE profile —
+`## Printing`, `## Graphics` and `## Misc`. Which means the VA-API drivers and
+`mesa-utils` are *not* in `Desktop-add`, they arrive from upstream; `xorg-server`
+comes in as a dependency of `sddm`.
 
 So before you conclude "this package is missing" and add it: look in
 `special-commands.sh` first. It is probably already there, twice.
@@ -250,6 +251,7 @@ Paths relative to `sources/`.
 | Change a driver package | `common/Mhwd-add` / `common/Mhwd-remove` |
 | Ship a file in the installed system | `common/overlays/root/` |
 | Ship a file only in the live session | `common/overlays/live/` |
+| Ship a file in KDE only | `editions/kde/overlays/root/` (or `live/`) |
 | Add an edition | new dir in `editions/` with `Desktop-add`, then list it in `editions` in the workflow |
 
 Then: push → wait for the bot commit → build an ISO. In that order.

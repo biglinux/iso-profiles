@@ -8,12 +8,17 @@ import subprocess
 
 from conftest import SCRIPTS
 
-# A stand-in for podman: records its arguments, then produces the ISO the
-# wrapper expects to find, inside whatever directory was bind-mounted to
-# /build/output.
+# A stand-in for podman: records its arguments and the files of the profiles
+# copy it was handed, then produces the ISO the wrapper expects to find, inside
+# whatever directory was bind-mounted to /build/output.
 FAKE_ENGINE = """#!/usr/bin/env bash
 set -euo pipefail
 printf '%s\\n' "$@" > "$RECORD_FILE"
+for argument in "$@"; do
+    case "$argument" in
+        *:/build/iso-profiles) (cd "${argument%%:/build/iso-profiles}" && find . -type f) > "$RECORD_FILE.files" ;;
+    esac
+done
 outputDir=
 while [ $# -gt 0 ]; do
     if [ "$1" = "-v" ]; then
@@ -40,12 +45,17 @@ def _make_checkout(root):
 
 
 def _fake_podman(root):
-    """Put the stub first on PATH; returns where it will record its arguments."""
+    """Put the stub first on PATH; returns where it will record its arguments.
+
+    The wrapper prefers docker, so the stub answers to both names: a real
+    docker later on PATH must never be reached.
+    """
     bin_dir = root / "bin"
     bin_dir.mkdir()
-    fake = bin_dir / "podman"
-    fake.write_text(FAKE_ENGINE, encoding="utf-8")
-    fake.chmod(0o755)
+    for name in ("docker", "podman"):
+        fake = bin_dir / name
+        fake.write_text(FAKE_ENGINE, encoding="utf-8")
+        fake.chmod(0o755)
     return bin_dir, root / "podman-args"
 
 
@@ -157,3 +167,35 @@ def test_community_testing_is_off_unless_asked_for(exec_tmp_path):
     result = _run(checkout, bin_dir, record_file, "-t", "kde")
     assert result.returncode == 0, result.stderr
     assert "COMMUNITY_TESTING=true" in record_file.read_text(encoding="utf-8").splitlines()
+
+
+def test_buildiso_works_on_volumes(exec_tmp_path):
+    # buildiso stacks overlay mounts in its work directory, and the container's
+    # overlay root cannot be an upperdir: the build died at the desktop image.
+    checkout = _make_checkout(exec_tmp_path)
+    bin_dir, record_file = _fake_podman(exec_tmp_path)
+
+    result = _run(checkout, bin_dir, record_file, "kde")
+
+    assert result.returncode == 0, result.stderr
+    arguments = record_file.read_text(encoding="utf-8").splitlines()
+    mounts = [arguments[i + 1] for i, a in enumerate(arguments) if a == "--mount"]
+    assert mounts == [
+        "type=volume,destination=/var/lib/manjaro-tools/buildiso",
+        "type=volume,destination=/var/cache/manjaro-tools/iso",
+    ]
+
+
+def test_the_copy_leaves_out_built_isos(exec_tmp_path):
+    checkout = _make_checkout(exec_tmp_path)
+    (checkout / "output").mkdir()
+    (checkout / "output" / "old.iso").write_bytes(b"iso")
+    (checkout / "biglinux" / "kde" / "profile.conf").write_text("x", encoding="utf-8")
+    bin_dir, record_file = _fake_podman(exec_tmp_path)
+
+    result = _run(checkout, bin_dir, record_file, "kde")
+
+    assert result.returncode == 0, result.stderr
+    copied = (exec_tmp_path / "podman-args.files").read_text(encoding="utf-8").splitlines()
+    assert "./biglinux/kde/profile.conf" in copied
+    assert not [path for path in copied if path.startswith("./output/")]

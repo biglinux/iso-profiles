@@ -310,7 +310,7 @@ prepare_host() {
         archiso btrfs-progs calamares calamares-tools cdrkit \
         manjaro-tools-base-git manjaro-tools-iso-git \
         manjaro-tools-pkg-git manjaro-tools-yaml-git \
-        mkinitcpio mktorrent squashfs-tools
+        mkinitcpio mktorrent patch squashfs-tools
 
     msg "Installing the pacman keyrings"
     rm -rf /tmp/biglinux-key
@@ -336,8 +336,13 @@ prepare_host() {
     # Loop and optical device nodes needed by mksquashfs/xorriso. A container
     # image ships no device nodes, and every one of these may already exist
     # when the runner passes the host's /dev through -- hence `|| true`.
+    # losetup takes the first free loop device, which on a host whose loop
+    # devices are all busy is one created during the build: nodes go past the
+    # ones the host has, with room for the few the build holds at once.
     mknod -m 660 /dev/sr0 b 11 0 2>/dev/null || true
-    for i in $(seq 0 7); do
+    local host_loops
+    host_loops=$(find /sys/class/block -maxdepth 1 -name 'loop[0-9]*' | wc -l)
+    for i in $(seq 0 $((host_loops + 7))); do
         mknod -m 660 "/dev/loop$i" b 7 "$i" 2>/dev/null || true
     done
     mknod -m 660 /dev/loop-control c 10 237 2>/dev/null || true
@@ -604,15 +609,28 @@ patch_manjaro_tools() {
     sed -i "s/iso_label=.*/iso_label=${VOL_ID}/" "$iso"
     assert_present "iso_label=${VOL_ID}" "$iso"
 
-    # Enable plymouth and kms in the live initrd.
-    sed -i 's/keyboard keymap/keyboard keymap kms plymouth/g' /usr/share/manjaro-tools/mkinitcpio.conf
-    assert_present 'kms plymouth' /usr/share/manjaro-tools/mkinitcpio.conf
+    # Live initrd: plymouth draws on the firmware framebuffer (simpledrm), and
+    # the GPU drivers load from the root image. GRUB reads the initrd through
+    # the firmware, slowly on USB sticks: kms and miso_kms add every DRM driver
+    # and their firmware (nouveau alone brings 108 MB), and the PXE hooks every
+    # network driver, for boot modes the menu does not offer.
+    # zstd -19 is 2 MB larger than xz -9 and unpacks eight times faster.
+    sed -i -e 's/^HOOKS=.*/HOOKS=(base udev miso_shutdown miso miso_loop_mnt modconf block filesystems keyboard keymap plymouth)/' \
+        -e 's/^COMPRESSION=.*/COMPRESSION="zstd"\nCOMPRESSION_OPTIONS=(-19)/' \
+        /usr/share/manjaro-tools/mkinitcpio.conf
+    assert_present 'keymap plymouth)' /usr/share/manjaro-tools/mkinitcpio.conf
+    assert_present 'COMPRESSION_OPTIONS=(-19)' /usr/share/manjaro-tools/mkinitcpio.conf
 
     add_image_cleanups "$image" "$iso"
     keep_release_identity "$image"
 
     # manjaro-live-setup must produce a usable live home (see the script).
     bash "$scriptDir/patch-live-setup.sh"
+
+    # Persistent live sessions, on Ventoy or on a labelled partition. buildiso
+    # copies this hook into the initramfs (prepare_initcpio).
+    patch --batch --fuzz=0 --no-backup-if-mismatch /etc/initcpio/hooks/miso "$scriptDir/miso-persistence.patch"
+    assert_present '_mnt_persistent' /etc/initcpio/hooks/miso
 }
 
 #--- profile configuration ----------------------------------------------------
