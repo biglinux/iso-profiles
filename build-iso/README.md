@@ -17,7 +17,8 @@ mystery divergence to debug at 2 a.m.
 
 ### 1. On your machine
 
-Needs `podman` or `docker`. Nothing is installed on your system — the build
+Needs `docker`, or `podman` run as root (`sudo`): rootless podman cannot mount
+the chroots. Nothing is installed on your system — the build
 happens inside the official container.
 
 From a clone of this repository — yours or upstream's, the commands are the same:
@@ -109,7 +110,7 @@ Stage by stage, in the order `main()` runs them:
 | `resolve_kernel` | turns `big` / `big73` / `lts` / `latest` / `oldlts` into a real package name (`linux-big72`, `linux612`) | the profiles carry the placeholder `KERNEL`, not a version, so a kernel bump needs no commit |
 | `prepare_host` | installs the build tools and keyrings, creates loop devices, writes `manjaro-tools.conf` | the container is disposable and ships none of this |
 | `configure_build_repos` | adds the BigLinux repositories to the *build* pacman config, drops the profile's `user-repos.conf`, sets the compression | the chroots must be able to install our packages, not only Manjaro's — from one list, since manjaro-tools concatenates the profile's onto this one and pacman rejects the repeats |
-| `patch_manjaro_tools` | edits `util-iso.sh` / `util-iso-image.sh`: profile path, volume label, kernel check, image cleanups, live-user fix | none of these have a configuration knob upstream |
+| `patch_manjaro_tools` | edits `util-iso.sh` / `util-iso-image.sh`: profile path, volume label, kernel check, image cleanups, live-user fix; applies `miso-persistence.patch` to the live hook | none of these have a configuration knob upstream |
 | `configure_profile` | rewrites the *profile* in place: branch mirrors, volume label, `KERNEL` placeholders, `/etc/big-release` | the profile in git is branch-agnostic; the build makes it concrete |
 | `run_build` | `buildiso -p <edition> -b <branch> -k <kernel>` | the actual four hours |
 | `collect_output` | writes the **published** ISO name, moves it and its `.pkgs` into `WORK_PATH` | every publisher ships the file under this name; see *The published name* below |
@@ -141,6 +142,49 @@ unbootable ISO.
 >
 > Every negative check in this directory goes through `assert_absent()` (or an
 > explicit `if … then exit 1`), and a test enforces that.
+
+---
+
+## Persistent live sessions
+
+`miso-persistence.patch` keeps the live session on the filesystem named by
+`cow_label` on the kernel command line. A plain boot uses none, even with such a
+filesystem attached. Ventoy passes `cow_label=vtoycow` only when its persistence
+menu selects a backend file; a partition takes `cow_label=<its label>` typed at
+the boot menu.
+
+| Path in the filesystem | Holds | Lifetime |
+|:---|:---|:---|
+| `@home` | `/home`; a user's home the image holds is copied in when missing | shared by every ISO |
+| `@sys/<ISO UUID>/<arch>` | the overlay `upper` and `work` directories | one per ISO build |
+
+When the system layer is persistent, the hook writes it to
+`/run/miso/cow_directory`. The live setup wizard reads it to offer removing the
+layers other builds left.
+
+`persist=home` on the kernel command line keeps only the home, with the system
+in RAM. btrfs is mounted with `compress-force=zstd:5`. A filesystem that is
+missing, does not mount or cannot hold an overlay layer (read-only, FAT,
+NTFS) leaves the session in RAM.
+
+On Ventoy, one backend serves every ISO. `autosel` 0 starts without
+persistence unless the backend is picked within the three-second `timeout`:
+
+```json
+{
+    "persistence": [
+        {
+            "image": "/biglinux_2026-10-03_k618.iso",
+            "backend": "/persistence/biglinux.dat",
+            "autosel": 0,
+            "timeout": 3
+        }
+    ]
+}
+```
+
+Write the backend file in full (not sparse), then create the filesystem with the
+label `vtoycow` and, on btrfs, the subvolumes `@home` and `@sys`.
 
 ---
 
