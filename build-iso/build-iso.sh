@@ -130,6 +130,9 @@ read_inputs() {
     # The video driver: big is mesa-big, from the BigLinux repositories;
     # manjaro keeps the profile's Manjaro mesa.
     MESA="${MESA:-big}"
+    # true: the ISO boots through big-secureboot-live's signed chain, which
+    # starts only a kernel signed with the BigLinux key, so a Big one.
+    SECUREBOOT="${SECUREBOOT:-false}"
     MANJARO_BRANCH="${MANJARO_BRANCH:-stable}"
     # testing is inserted above stable, not instead of it.
     BIGLINUX_BRANCH="${BIGLINUX_BRANCH:-stable}"
@@ -238,6 +241,12 @@ validate_inputs() {
         big | manjaro) ;;
         *) die "MESA must be big or manjaro: $MESA" ;;
     esac
+    case "$SECUREBOOT" in
+        true | false) ;;
+        *) die "SECUREBOOT must be true or false: $SECUREBOOT" ;;
+    esac
+    [[ "$SECUREBOOT" == "false" || "$KERNEL" == big* ]] \
+        || die "SECUREBOOT needs a Big kernel: the signed GRUB starts no other"
     # A bigcommunity build already has the whole community set; its testing is
     # BIGCOMMUNITY_BRANCH=testing, and a second [community-testing] would be a
     # database pacman refuses to register.
@@ -726,7 +735,6 @@ patch_manjaro_tools() {
 
     add_image_cleanups "$image" "$iso"
     keep_release_identity "$image"
-    use_secureboot_loader /usr/lib/manjaro-tools/util-iso-boot.sh
 
     # manjaro-live-setup must produce a usable live home (see the script).
     bash "$scriptDir/patch-live-setup.sh"
@@ -1061,12 +1069,15 @@ main() {
     validate_inputs
 
     local start=$SECONDS
-    msg "Building $DISTRONAME/$EDITION (kernel=$KERNEL manjaro=$MANJARO_BRANCH ${DISTRONAME}=$DISTRO_BRANCH community-testing=$COMMUNITY_TESTING mesa=$MESA)"
+    msg "Building $DISTRONAME/$EDITION (kernel=$KERNEL manjaro=$MANJARO_BRANCH ${DISTRONAME}=$DISTRO_BRANCH community-testing=$COMMUNITY_TESTING mesa=$MESA secureboot=$SECUREBOOT)"
     resolve_kernel
     prepare_host
     configure_build_repos
-    install_secureboot_loader
     patch_manjaro_tools
+    if [[ "$SECUREBOOT" == "true" ]]; then
+        install_secureboot_loader
+        use_secureboot_loader /usr/lib/manjaro-tools/util-iso-boot.sh
+    fi
     configure_profile
     run_build
     collect_output
