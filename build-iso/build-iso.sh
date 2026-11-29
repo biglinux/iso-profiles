@@ -125,8 +125,11 @@ read_inputs() {
     EDITION="${EDITION:-${1:-}}"
     [[ -n "$EDITION" ]] || die "no edition given (e.g.: bash build-iso/build-iso.sh kde)"
 
-    # A selector; resolve_kernel turns it into linux612, linux-xanmod or linux-big.
-    KERNEL="${KERNEL:-lts}"
+    # A selector; resolve_kernel turns it into linux612 or linux-big72.
+    KERNEL="${KERNEL:-big}"
+    # The video driver: big is mesa-big, from the BigLinux repositories;
+    # manjaro keeps the profile's Manjaro mesa.
+    MESA="${MESA:-big}"
     MANJARO_BRANCH="${MANJARO_BRANCH:-stable}"
     # testing is inserted above stable, not instead of it.
     BIGLINUX_BRANCH="${BIGLINUX_BRANCH:-stable}"
@@ -231,6 +234,10 @@ validate_inputs() {
         true | false) ;;
         *) die "COMMUNITY_TESTING must be true or false: $COMMUNITY_TESTING" ;;
     esac
+    case "$MESA" in
+        big | manjaro) ;;
+        *) die "MESA must be big or manjaro: $MESA" ;;
+    esac
     # A bigcommunity build already has the whole community set; its testing is
     # BIGCOMMUNITY_BRANCH=testing, and a second [community-testing] would be a
     # database pacman refuses to register.
@@ -254,6 +261,50 @@ kernel_org_longterm() {
         | sed 's/\.//g' | sed -n "${1}p"
 }
 
+# Prints the version (with epoch) of a package in a pacman database file, where
+# each package is a directory <name>-<version>-<release>.
+database_package_version() {
+    local database="$1" package="$2" listing
+    listing=$(tar -tf "$database")
+    awk -F/ -v pkg="$package" '
+        {
+            name = $1
+            sub(/-[^-]*-[^-]*$/, "", name)
+            if (name != pkg) next
+            version = substr($1, length(pkg) + 2)
+            sub(/-[^-]*$/, "", version)
+            print version
+            found = 1
+            exit
+        }
+        END { exit !found }' <<<"$listing"
+}
+
+fetch_biglinux_database() {
+    local section="$1" output="$2"
+    curl -fsS -o "$output" "https://$BIGLINUX_REPO_HOST/$section/x86_64/$section.db"
+}
+
+# The version of a BigLinux package in the build's branch: a testing build
+# sees [biglinux-testing] above [biglinux-stable], as its pacman.conf does.
+biglinux_package_version() {
+    local package="$1" database section status=1
+    local sections=(biglinux-stable)
+    if [[ "$BIGLINUX_BRANCH" == "testing" ]]; then
+        sections=(biglinux-testing biglinux-stable)
+    fi
+    database=$(mktemp)
+    for section in "${sections[@]}"; do
+        fetch_biglinux_database "$section" "$database" || die "cannot download the $section database"
+        if database_package_version "$database" "$package"; then
+            status=0
+            break
+        fi
+    done
+    rm -f "$database"
+    return "$status"
+}
+
 resolve_kernel() {
     msg "Resolving kernel selector: $KERNEL"
     case "$KERNEL" in
@@ -265,23 +316,29 @@ resolve_kernel() {
             KERNEL_NAME=$(curl -fsS https://raw.githubusercontent.com/biglinux/linux-latest/stable/PKGBUILD \
                 | awk -F= '/^kernelver=/{print $2}')
             ;;
-        xanmod | xanmod-lts)
-            # BigLinux packages these as linux-xanmod / linux-xanmod-lts, with
-            # the same module set the placeholders expand to. The version is
-            # only known after the build, from the .pkgs list.
-            KERNEL_NAME="-${KERNEL}"
-            ;;
         big)
-            # The BigCommunity kernel, linux-big, with its linux-big-* modules
-            # for the placeholders. It is published in the community
-            # repositories, which only a bigcommunity build has.
-            [[ "$DISTRONAME" == "bigcommunity" ]] \
-                || die "kernel selector big needs a bigcommunity build: linux-big is in the community repositories"
-            KERNEL_NAME="-big"
+            # linux-big is a meta package whose version is the current series
+            # (1:7.2 -> linux-big72, with linux-big72-headers, -nvidia, ...).
+            # The series package is installed rather than the meta package:
+            # while two series are current, the meta package depends on both.
+            local version
+            if ! version=$(biglinux_package_version linux-big); then
+                die "linux-big not found in the BigLinux $BIGLINUX_BRANCH repositories"
+            fi
+            version=${version#*:}
+            KERNEL_NAME="-big${version//./}"
             ;;
-        *) die "unsupported kernel selector: $KERNEL (use oldlts, lts, latest, xanmod, xanmod-lts or big)" ;;
+        big[0-9]*)
+            # One series, named after its package: big73 -> linux-big73.
+            [[ "$KERNEL" =~ ^big[0-9]+$ ]] || die "unsupported kernel selector: $KERNEL"
+            if ! biglinux_package_version "linux-$KERNEL" >/dev/null; then
+                die "linux-$KERNEL not found in the BigLinux $BIGLINUX_BRANCH repositories"
+            fi
+            KERNEL_NAME="-$KERNEL"
+            ;;
+        *) die "unsupported kernel selector: $KERNEL (use big, big<series>, lts, latest or oldlts)" ;;
     esac
-    [[ "$KERNEL_NAME" =~ ^[0-9][0-9][0-9]?$ || "$KERNEL_NAME" == -xanmod* || "$KERNEL_NAME" == -big ]] \
+    [[ "$KERNEL_NAME" =~ ^[0-9][0-9][0-9]?$ || "$KERNEL_NAME" =~ ^-big[0-9]+$ ]] \
         || die "could not resolve '$KERNEL' to a kernel version (got: '$KERNEL_NAME')"
     msg "Kernel package: linux${KERNEL_NAME}"
 }
@@ -463,6 +520,52 @@ configure_build_repos() {
     sed -i 's/256K/1024K/g' /usr/lib/manjaro-tools/util-iso.sh
 }
 
+#--- Secure Boot --------------------------------------------------------------
+
+# big-secureboot-live (biglinux/big-kernel) holds the ISO's signed EFI chain:
+# shim, MokManager, the BigLinux GRUB and its certificate. Only the build host installs it.
+SECUREBOOT_LIVE=/usr/share/big-secureboot-live
+
+install_secureboot_loader() {
+    msg "Installing the ISO's Secure Boot loader (big-secureboot-live)"
+    pacman --config /usr/share/manjaro-tools/pacman-default.conf \
+        -Sy --needed --noconfirm big-secureboot-live
+    local file
+    for file in BOOTX64.EFI mmx64.efi grubx64.efi big-secureboot.der; do
+        [[ -f "$SECUREBOOT_LIVE/$file" ]] || die "big-secureboot-live installed no $SECUREBOOT_LIVE/$file"
+    done
+}
+
+# manjaro-tools' prepare_grub builds an unsigned bootx64.efi twice, in the ISO's
+# /efi/boot and in efi.img, the partition the firmware reads. Both become the
+# loader above, and efi.img grows from 4M to hold it (shim, MokManager and a
+# GRUB that carries its fonts).
+use_secureboot_loader() {
+    local boot="$1"
+    assert_present 'grub-mkimage .*-o ${efi}/${img} ' "$boot"
+    assert_present 'grub-mkimage .*-o ${mnt}/efi/boot/${img} ' "$boot"
+    assert_present 'local size=4M ' "$boot"
+    sed -i \
+        -e 's|grub-mkimage .*-o \(${efi}\)/${img} .*|copy_secureboot_loader \1 ${img}|' \
+        -e 's|grub-mkimage .*-o \(${mnt}/efi/boot\)/${img} .*|copy_secureboot_loader \1 ${img}|' \
+        -e 's|local size=4M |local size=16M |' "$boot"
+    # Unquoted heredoc: SECUREBOOT_LIVE is written in, the arguments are not.
+    cat >>"$boot" <<LOADER
+
+# Added by BigLinux build-iso.sh
+copy_secureboot_loader() {
+    install -m644 "$SECUREBOOT_LIVE/BOOTX64.EFI" "\$1/\$2"
+    install -m644 "$SECUREBOOT_LIVE/mmx64.efi" "$SECUREBOOT_LIVE/grubx64.efi" \\
+        "$SECUREBOOT_LIVE/big-secureboot.der" "\$1/"
+}
+LOADER
+    assert_absent 'grub-mkimage .*-o ${efi}/' "$boot"
+    assert_absent 'grub-mkimage .*-o ${mnt}/efi/' "$boot"
+    assert_present 'copy_secureboot_loader ${efi} ${img}' "$boot"
+    assert_present 'copy_secureboot_loader ${mnt}/efi/boot ${img}' "$boot"
+    assert_present 'local size=16M ' "$boot"
+}
+
 #--- manjaro-tools patches ----------------------------------------------------
 
 # Image cleanups run on rootfs, desktopfs and livefs. Unlike upstream's
@@ -600,7 +703,7 @@ patch_manjaro_tools() {
     sed -i "s|profile_dir=.*|profile_dir=\"$PROFILE_PATH_EDITION\"|" "$iso"
 
     # The profile decides the kernel; manjaro-tools' own check reads a digit
-    # out of the package name and would reject linux-xanmod.
+    # out of the package name and would reject linux-big72.
     sed -i '/\${iso_kernel}/s/^/#/' "$iso"
 
     # Live volume label; must match the misolabel set in configure_profile.
@@ -623,6 +726,7 @@ patch_manjaro_tools() {
 
     add_image_cleanups "$image" "$iso"
     keep_release_identity "$image"
+    use_secureboot_loader /usr/lib/manjaro-tools/util-iso-boot.sh
 
     # manjaro-live-setup must produce a usable live home (see the script).
     bash "$scriptDir/patch-live-setup.sh"
@@ -770,6 +874,40 @@ add_community_testing_to_profile() {
     fi
 }
 
+# Replaces the profile's Manjaro mesa, after the package lists are assembled.
+swap_mesa() {
+    # Off by default; the TKG mesa swap of the old latest ISOs. The local
+    # generator (gitrepo / Build ISO GUI) never does this, so it stays behind a
+    # flag that only a pipeline sets. Only the latest kernel ever shipped it,
+    # and that is decided here rather than by each caller. Where it applies it
+    # takes the place of MESA.
+    local mesa_tkg=false
+    if [[ "${MESA_TKG:-false}" == "true" ]]; then
+        if [[ "$KERNEL" == "latest" ]]; then
+            mesa_tkg=true
+        else
+            msg "MESA_TKG ignored: no TKG mesa build for kernel selector $KERNEL"
+        fi
+    fi
+
+    # Either mesa replaces the stock one: adding the packages is not enough, the
+    # stock mesa consumers have to go or pacman hits a conflict in the chroot.
+    # mesa-big and lib32-mesa-big provide and conflict with Manjaro's mesa and
+    # every driver split out of it, so each profile line naming one goes.
+    if [[ "$mesa_tkg" == "true" ]]; then
+        msg "Swapping mesa for the TKG builds"
+        printf '\nmesa-tkg-stable\nlib32-mesa-tkg-stable\n' >>"$PROFILE_PATH_EDITION/Packages-Root"
+        sed -i '/libva-mesa/d' "$PROFILE_PATH_EDITION/Packages-Desktop" \
+            "$PROFILE_PATH_EDITION/Packages-Mhwd"
+        sed -i '/vulkan-swrast/d' "$PROFILE_PATH_EDITION/Packages-Desktop"
+    elif [[ "$MESA" == "big" ]]; then
+        msg "Swapping mesa for mesa-big"
+        sed -i -E '/^(>[[:alnum:]_]+[[:space:]]+)?(lib32-)?(mesa|mesa-libgl|libva-mesa-driver|vulkan-(intel|radeon|nouveau|virtio|swrast|mesa-layers|mesa-implicit-layers))[[:space:]]*(#.*)?$/d' \
+            "$PROFILE_PATH_EDITION"/Packages-*
+        printf '\nmesa-big\nlib32-mesa-big\n' >>"$PROFILE_PATH_EDITION/Packages-Root"
+    fi
+}
+
 configure_profile() {
     # The installed system of a community ISO gets its repositories from the
     # shared pacman.conf, when the profile layout ships one.
@@ -804,27 +942,9 @@ configure_profile() {
         add_community_testing_to_profile
     fi
 
-    # Off by default; the TKG mesa swap of the old latest/xanmod ISOs. The local
-    # generator (gitrepo / Build ISO GUI) never does this, so it stays behind a
-    # flag that only a pipeline sets. Only the bleeding-edge kernels ever
-    # shipped it, and which those are is decided here rather than by each caller.
-    #
-    # TKG mesa replaces the stock one: adding the packages is not enough, the
-    # stock mesa consumers have to go or pacman hits a file conflict in the chroot.
-    if [[ "${MESA_TKG:-false}" == "true" ]]; then
-        case "$KERNEL" in
-            latest | xanmod | xanmod-lts)
-                msg "Swapping mesa for the TKG builds"
-                printf '\nmesa-tkg-stable\nlib32-mesa-tkg-stable\n' >>"$PROFILE_PATH_EDITION/Packages-Root"
-                sed -i '/libva-mesa/d' "$PROFILE_PATH_EDITION/Packages-Desktop" \
-                    "$PROFILE_PATH_EDITION/Packages-Mhwd"
-                sed -i '/vulkan-swrast/d' "$PROFILE_PATH_EDITION/Packages-Desktop"
-                ;;
-            *) msg "MESA_TKG ignored: no TKG mesa build for kernel selector $KERNEL" ;;
-        esac
-    fi
+    swap_mesa
 
-    # After the package lists have been assembled (MESA_TKG above appends to
+    # After the package lists have been assembled (the mesa swap above appends to
     # Packages-Root) and before the kernel placeholders are filled.
     apply_profile_removals
 
@@ -917,14 +1037,9 @@ collect_output() {
     [[ -n "$iso_path" ]] || die "buildiso finished but produced no ISO"
 
     # The kernel id is always the last _-separated token of the ISO name:
-    # k612, k71, xanmod71, xanmodlts71, big72 (the version read from the .pkgs list).
-    if [[ "$KERNEL_NAME" == -xanmod* || "$KERNEL_NAME" == -big ]]; then
-        local xan_ver
-        [[ -n "$pkgs_path" ]] || die "no .pkgs list to read the ${KERNEL} version from"
-        xan_ver=$(awk -v pkg="linux${KERNEL_NAME}" \
-            '$1 == pkg {split($2, a, "."); print a[1] a[2]; exit}' "$pkgs_path")
-        [[ -n "$xan_ver" ]] || die "linux${KERNEL_NAME} not found in $pkgs_path"
-        kernel_suffix="${KERNEL//-/}${xan_ver}"
+    # k612, k71 or big72.
+    if [[ "$KERNEL_NAME" == -big* ]]; then
+        kernel_suffix="${KERNEL_NAME#-}"
     else
         kernel_suffix="k${KERNEL_NAME}"
     fi
@@ -946,10 +1061,11 @@ main() {
     validate_inputs
 
     local start=$SECONDS
-    msg "Building $DISTRONAME/$EDITION (kernel=$KERNEL manjaro=$MANJARO_BRANCH ${DISTRONAME}=$DISTRO_BRANCH community-testing=$COMMUNITY_TESTING)"
+    msg "Building $DISTRONAME/$EDITION (kernel=$KERNEL manjaro=$MANJARO_BRANCH ${DISTRONAME}=$DISTRO_BRANCH community-testing=$COMMUNITY_TESTING mesa=$MESA)"
     resolve_kernel
     prepare_host
     configure_build_repos
+    install_secureboot_loader
     patch_manjaro_tools
     configure_profile
     run_build

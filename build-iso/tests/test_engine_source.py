@@ -33,7 +33,7 @@ def test_buildiso_runs_without_the_full_iso_flag():
 
 def test_the_kernel_version_check_is_disabled():
     # manjaro-tools reads a digit out of the package name and would reject
-    # linux-xanmod.
+    # linux-big72.
     assert r"sed -i '/\${iso_kernel}/s/^/#/'" in ENGINE
 
 
