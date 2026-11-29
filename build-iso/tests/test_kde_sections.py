@@ -9,9 +9,8 @@ from conftest import SCRIPTS
 SCRIPT = SCRIPTS.parent / "sources/editions/kde/special-commands.sh"
 SECTIONS = {
     "## Printing": "cups\n",
-    "## Xorg Server and Graphics": "xorg-server\n",
-    "## Xorg Input Drivers": "xf86-input-libinput\nxf86-input-void\n",
-    "## Misc": "mesa-utils\n",
+    "## Graphics": "libva-intel-driver\nmesa-utils\n",
+    "## Misc": "vulkan-tools\n",
 }
 BASE = "# BigLinux desktop\nplasma-desktop\n"
 PROFILE = "disable_systemd_live=('systemd-userdbd' 'mirrors-live')\n"
@@ -19,7 +18,10 @@ MHWD = (
     "KERNEL-bbswitch\n>multilib lib32-primus\nprimus\nbumblebee\n"
     "xf86-video-intel\nxf86-video-sisusb\nxf86-video-voodoo\nxf86-video-dummy\n"
     ">nonfree_x86_64 KERNEL-nvidia-open\nnvidia-prime\nxf86-video-amdgpu\n"
+    "xf86-video-ati\nxf86-video-fbdev\nxf86-video-nouveau\nxf86-video-vesa\n"
+    "libxvmc\nxf86-input-vmmouse\n"
 )
+LIVE = "calamares\nbiglinux-livecd>=26.10.19-0000\nmemtest86+\n"
 
 
 def run_sections(tmp_path, source):
@@ -32,6 +34,17 @@ def run_sections(tmp_path, source):
     # The rest of a generated edition the script also edits.
     (generated.parent / "profile.conf").write_text(PROFILE, encoding="utf-8")
     (generated.parent / "Packages-Mhwd").write_text(MHWD, encoding="utf-8")
+    (generated.parent / "Packages-Live").write_text(LIVE, encoding="utf-8")
+    pam = generated.parent / "root-overlay/etc/pam.d/sddm"
+    pam.parent.mkdir(parents=True)
+    pam.write_text("#%PAM-1.0\n", encoding="utf-8")
+    for overlay in ("root", "live"):
+        common = generated.parent / f"{overlay}-overlay/etc/sddm.conf"
+        common.parent.mkdir(parents=True, exist_ok=True)
+        common.write_text("common\n", encoding="utf-8")
+        own = tmp_path / f"sources/editions/kde/overlays/{overlay}/etc/sddm.conf"
+        own.parent.mkdir(parents=True)
+        own.write_text(f"kde {overlay}\n", encoding="utf-8")
     proc = subprocess.run(
         ["bash", str(SCRIPT)], cwd=tmp_path, env={"PATH": "/usr/bin:/bin"},
         capture_output=True, text=True, check=False,
@@ -44,13 +57,13 @@ def upstream_text(sections):
 
 
 @pytest.mark.parametrize("final_newline", [False, True])
-def test_all_sections_are_copied_and_void_is_removed(tmp_path, final_newline):
+def test_all_sections_are_copied(tmp_path, final_newline):
     source = upstream_text(SECTIONS)
     if not final_newline:
         source = source.rstrip("\n")
     proc, generated = run_sections(tmp_path, source)
     assert proc.returncode == 0, proc.stderr
-    expected = BASE + upstream_text(SECTIONS).replace("xf86-input-void\n", "")
+    expected = BASE + upstream_text(SECTIONS)
     assert generated.read_text(encoding="utf-8").rstrip("\n") == expected.rstrip("\n")
 
 
@@ -82,7 +95,7 @@ def test_misc_may_be_empty_as_in_the_current_upstream_profile(tmp_path, misc):
     sections["## Misc"] = misc
     proc, generated = run_sections(tmp_path, upstream_text(sections))
     assert proc.returncode == 0, proc.stderr
-    expected = BASE + upstream_text(sections).replace("xf86-input-void\n", "")
+    expected = BASE + upstream_text(sections)
     assert generated.read_text(encoding="utf-8").rstrip("\n") == expected.rstrip("\n")
 
 
@@ -101,13 +114,15 @@ def test_whitespace_only_lines_end_a_section(tmp_path):
     for header, packages in SECTIONS.items():
         assert lines.count(header) == 1
         for package in packages.splitlines():
-            assert lines.count(package) == (0 if package == "xf86-input-void" else 1)
+            assert lines.count(package) == 1
 
 
 def test_kde_installs_drivers_without_mhwd(tmp_path):
     """big-driver-manager-cli replaces mhwd on KDE: mhwd-live stays off and
-    the offline repository drops what only mhwd's old configurations used.
-    XivaStudio keeps mhwd, which is why this is not in sources/common."""
+    the offline repository drops what only mhwd's old configurations used,
+    the Xorg video drivers among them. xf86-input-vmmouse stays because
+    big-driver-manager-cli installs it on VMware guests. XivaStudio keeps
+    mhwd, which is why this is not in sources/common."""
     sections = {header: "pkg" for header in SECTIONS}
     proc, generated = run_sections(tmp_path, upstream_text(sections))
     assert proc.returncode == 0, proc.stderr
@@ -117,6 +132,36 @@ def test_kde_installs_drivers_without_mhwd(tmp_path):
     assert [line for line in mhwd if line] == [
         ">nonfree_x86_64 KERNEL-nvidia-open",
         "nvidia-prime",
-        "xf86-video-amdgpu",
+        "xf86-input-vmmouse",
     ]
 
+
+def test_kde_keeps_wayland_only_changes(tmp_path):
+    """KDE's own SDDM configurations replace the common ones, the installed
+    system takes SDDM's own PAM file, and the Wayland-only live session needs a
+    newer biglinux-livecd. XivaStudio keeps the common versions, which is why
+    this is not in sources/common."""
+    sections = {header: "pkg" for header in SECTIONS}
+    proc, generated = run_sections(tmp_path, upstream_text(sections))
+    assert proc.returncode == 0, proc.stderr
+    live = (generated.parent / "Packages-Live").read_text(encoding="utf-8").splitlines()
+    assert live == ["calamares", "biglinux-livecd>=26.11.25-2022", "memtest86+"]
+    assert not (generated.parent / "root-overlay/etc/pam.d").exists()
+    for overlay in ("root", "live"):
+        sddm = generated.parent / f"{overlay}-overlay/etc/sddm.conf"
+        assert sddm.read_text(encoding="utf-8") == f"kde {overlay}\n"
+
+
+def test_libva_mesa_driver_is_dropped(tmp_path):
+    """Mesa ships the VA-API driver; the old names only resolve through provides."""
+    sections = SECTIONS.copy()
+    sections["## Graphics"] = (
+        ">multilib lib32-libva-intel-driver\n>multilib lib32-libva-mesa-driver\n"
+        "libva-intel-driver\nlibva-mesa-driver\n"
+    )
+    proc, generated = run_sections(tmp_path, upstream_text(sections))
+    assert proc.returncode == 0, proc.stderr
+    lines = generated.read_text(encoding="utf-8").splitlines()
+    assert ">multilib lib32-libva-intel-driver" in lines
+    assert "libva-intel-driver" in lines
+    assert not [line for line in lines if "libva-mesa-driver" in line]

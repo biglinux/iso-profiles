@@ -1,0 +1,158 @@
+--- a/miso
++++ b/miso
+@@ -39,16 +39,79 @@
+ # args: source, newroot, mountpoint
+ _mnt_overlayfs() {
+     local src="${1}"
+     local newroot="${2}"
+     local mnt="${3}"
+-    local work_dir="/run/miso/overlay_root/work"
+-    local upper_dir="/run/miso/overlay_root/upper"
++    local base
+ 
+-    mkdir -p "${upper_dir}" "${work_dir}"
++    # A persistent upper outlives this boot, and the overlay features turned
++    # off here would tie it to the exact lower layers it was written against.
++    if [[ -n "${cow_device}" && "${persist}" != "home" ]]; then
++        base="/run/miso/cowspace/${cow_directory}"
++        mkdir -p "${base}/upper" "${base}/work"
++        if mount -t overlay overlay -o lowerdir="${src}",upperdir="${base}/upper",workdir="${base}/work",x-initrd.mount,index=off,metacopy=off,redirect_dir=off,xino=off "${newroot}${mnt}"; then
++            # The live session keeps this build's layer when it removes the others.
++            echo "${cow_directory}" > /run/miso/cow_directory
++            return
++        fi
++        # Read-only, or a filesystem that cannot hold an upper layer (FAT, NTFS).
++        msg ":: Persistent storage cannot hold the system, keeping this session in RAM"
++        unset cow_device
++    fi
++
++    base="/run/miso/overlay_root"
++    mkdir -p "${base}/upper" "${base}/work"
++    mount -t overlay overlay -o lowerdir="${src}",upperdir="${base}/upper",workdir="${base}/work" "${newroot}${mnt}"
++}
++
++# Mounts the persistent filesystem named by cow_label or cow_device, which
++# Ventoy passes only when its menu selects a backend file. A filesystem that
++# fails to mount leaves the session in RAM rather than stopping the boot.
++_mnt_persistent() {
++    mkdir -p /run/miso/cowspace
++    if ! poll_device "${cow_device}" 10 || ! mount -o "${cow_flags}" "${cow_device}" /run/miso/cowspace; then
++        msg ":: Persistent storage unavailable, keeping this session in RAM"
++        unset cow_device
++        return
++    fi
++    echo $(readlink -f ${cow_device}) >> /run/miso/used_block_devices
++    if grep -q ' /run/miso/cowspace btrfs ' /proc/mounts; then
++        mount -o remount,compress-force=zstd:5,noatime /run/miso/cowspace
++    fi
++
++    # One system layer per ISO build, identified by the volume UUID (the ISO
++    # modification date). The home is shared by all of them.
++    if [[ -z "${cow_directory}" ]]; then
++        cow_directory="@sys/$(blkid -s UUID -o value "${misodevice}")/${arch}"
++    fi
++}
+ 
+-    mount -t overlay overlay -o lowerdir="${src}",upperdir="${upper_dir}",workdir="${work_dir}" "${newroot}${mnt}"
++# Home persists across ISO builds. Each home the image holds and @home lacks
++# is copied in, so editions with different live users share one @home. The
++# copy is renamed into place only once written out: a boot cut short retries
++# it. A home that cannot be copied (no space, FAT or NTFS) keeps the image's.
++# args: newroot
++_mnt_persistent_home() {
++    local home="/run/miso/cowspace/@home"
++    local entry name
++    mkdir -p "${home}"
++    for entry in "${1}"/home/*; do
++        [[ -e "${entry}" ]] || continue
++        name="${entry##*/}"
++        if [[ ! -e "${home}/${name}" ]]; then
++            rm -rf "${home}/.${name}.seed"
++            if cp -a "${entry}" "${home}/.${name}.seed"; then
++                sync
++                mv "${home}/.${name}.seed" "${home}/${name}"
++            fi
++        fi
++        if [[ ! -e "${home}/${name}" ]]; then
++            msg ":: Persistent storage cannot hold /home/${name}, not using @home"
++            return
++        fi
++    done
++    mount --bind "${home}" "${1}/home"
+ }
+ 
+ # args: /path/to/image_file, mountpoint
+ _mnt_sfs() {
+     local img="${1}"
+@@ -127,11 +190,11 @@
+     [[ "$path" ]] || return 1
+ 
+     mkdir -p "${tmp_mnt}"
+ 
+     for a in 1 2 3; do
+-        for d in $(awk '{ print "/dev/"$4 }' /proc/partitions); do
++        for d in $(awk '{ print "/dev/"$4 }' /proc/partitions | tac); do
+ 
+             # If the device is already mounted, it shouldn't be
+             # unmounted after the check.
+ 
+             grep -q "^$d " /proc/mounts && {
+@@ -162,11 +225,14 @@
+     [[ -z "${arch}" ]] && arch="$(uname -m)"
+     [[ -z "${copytoram_size}" ]] && copytoram_size="75%"
+     [[ -z "${misobasedir}" ]] && misobasedir="manjaro"
+ 
+     [[ -z "${dm_snap_prefix}" ]] && dm_snap_prefix="manjaro"
+-    misodevice=$(_find_dev_by_path /.miso)
++    # The label comes first: mounting a whole hybrid disk claims it, and the
++    # partition holding the persistent data could not be mounted afterwards.
++    misodevice="/dev/disk/by-label/${misolabel}"
++    [[ -e "${misodevice}" ]] || misodevice=$(_find_dev_by_path /.miso)
+     [[ -z "${misodevice}" ]] && misodevice="/dev/disk/by-label/${misolabel}"
+     [[ -z "${cow_spacesize}" ]] && cow_spacesize="256M"
+     [[ -z "${overlay_root_size}" ]] && overlay_root_size="75%"
+ 
+     if [[ -n "${cow_label}" ]]; then
+@@ -177,11 +243,10 @@
+     else
+         cow_persistent="N"
+     fi
+ 
+     [[ -z "${cow_flags}" ]] && cow_flags="defaults"
+-    [[ -z "${cow_directory}" ]] && cow_directory="persistent_${misolabel}/${arch}"
+     [[ -z "${cow_chunksize}" ]] && cow_chunksize="8"
+ 
+     # set mount handler for miso
+     mount_handler="miso_mount_handler"
+ }
+@@ -242,15 +307,13 @@
+         msg ":: Mounting /run/miso/copytoram (tmpfs) filesystem, size=${copytoram_size}"
+         mkdir -p /run/miso/copytoram
+         mount -t tmpfs -o "size=${copytoram_size}",mode=0755 copytoram /run/miso/copytoram
+     fi
+ 
+-    if [[ -n "${cow_device}" ]]; then
+-        _mnt_dev "${cow_device}" "/run/miso/cowspace" "-r" "${cow_flags}"
+-        echo $(readlink -f ${cow_device}) >> /run/miso/used_block_devices
+-        mount -o remount,rw "/run/miso/cowspace"
+-    else
++    [[ -n "${cow_device}" ]] && _mnt_persistent
++
++    if [[ -z "${cow_device}" ]]; then
+         msg ":: Mounting /run/miso/cowspace (tmpfs) filesystem, size=${cow_spacesize}..."
+         mkdir -p /run/miso/cowspace
+         mount -t tmpfs -o "size=${cow_spacesize}",mode=0755 cowspace /run/miso/cowspace
+     fi
+     mkdir -p -m 0700 "/run/miso/cowspace/${cow_directory}"
+@@ -275,10 +338,11 @@
+             fi
+         fi
+     done
+ 
+     _mnt_overlayfs "${lower_dir}" "${newroot}" "/"
++    [[ -n "${cow_device}" ]] && _mnt_persistent_home "${newroot}"
+ 
+     if [[ "${copytoram}" == "y" ]]; then
+         umount -d /run/miso/bootmnt
+         mkdir -p /run/miso/bootmnt/${misobasedir}/${arch}
+         mount -o bind /run/miso/copytoram /run/miso/bootmnt/${misobasedir}/${arch}

@@ -10,7 +10,6 @@ nbd
 testdisk
 timeshift
 calamares
-calamares-biglinux
 biglinux-livecd>=26.10.19-0000
 biglinux-grub-restore
 memtest86+
