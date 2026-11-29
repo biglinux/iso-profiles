@@ -10,9 +10,10 @@ set -euo pipefail
 #
 # Packages-Desktop is the one list with no Manjaro base: the workflow writes
 # Desktop-add over it instead of appending to upstream. These three sections
-# are the parts we do want verbatim from upstream -- this is where the printing
-# stack and the VA-API drivers come from, so look here before concluding a
-# package is missing from Desktop-add.
+# are the parts we do want from upstream, all but the libva-mesa-driver names
+# dropped below -- this is where the printing stack and the Intel VA-API
+# drivers come from, so look here before concluding a package is missing from
+# Desktop-add.
 #
 # Sections run from an exact header down to the first blank line (including
 # whitespace-only lines). Validate every section before appending any of them:
@@ -42,6 +43,10 @@ for section in "${sections[@]}"; do
 done
 # Command substitution strips trailing newlines; restore the section separator.
 printf '%s\n\n' "${sectionContents[@]}" >> "$generatedDesktop"
+
+# Mesa ships the VA-API driver: libva-mesa-driver and its lib32 name resolve
+# only through Mesa's provides.
+sed -i -E '/^(>multilib )?(lib32-)?libva-mesa-driver$/d' "$generatedDesktop"
 
 # BigLinux KDE installs its drivers with big-driver-manager-cli (live session
 # and installer), not mhwd. XivaStudio keeps mhwd for now, so this lives here
