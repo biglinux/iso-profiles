@@ -18,6 +18,7 @@
 #   -c <branch>   BigCommunity branch: stable (default) | testing
 #   -t            add [community-testing] above the BigLinux repositories (biglinux)
 #   -d <driver>   video driver: big (default, mesa-big) | manjaro (Manjaro's mesa)
+#   -s            boot through the signed Secure Boot loader (a Big kernel only)
 #   -o <dir>      output directory (default: ./output)
 #   -i <image>    container image (default depends on the distribution)
 #
@@ -36,15 +37,16 @@ usage() {
     exit "${1:-0}"
 }
 
-manjaroBranch=stable biglinuxBranch=stable communityBranch=stable communityTesting=false mesa=big
+manjaroBranch=stable biglinuxBranch=stable communityBranch=stable communityTesting=false mesa=big secureboot=false
 outputDir="$PWD/output" image=""
-while getopts 'm:b:c:td:o:i:h' opt; do
+while getopts 'm:b:c:td:so:i:h' opt; do
     case "$opt" in
         m) manjaroBranch=$OPTARG ;;
         b) biglinuxBranch=$OPTARG ;;
         c) communityBranch=$OPTARG ;;
         t) communityTesting=true ;;
         d) mesa=$OPTARG ;;
+        s) secureboot=true ;;
         o) outputDir=$OPTARG ;;
         i) image=$OPTARG ;;
         h) usage ;;
@@ -106,7 +108,7 @@ mkdir "$tmpDir/iso-profiles"
 tar -C "$profilesRoot" --exclude=./output --exclude="./${outputDir#"$profilesRoot"/}" -cf - . |
     tar -C "$tmpDir/iso-profiles" -xf -
 
-echo "==> Building $distroname/$edition (kernel=$kernel mesa=$mesa) with $engine using $image"
+echo "==> Building $distroname/$edition (kernel=$kernel mesa=$mesa secureboot=$secureboot) with $engine using $image"
 echo "==> The first build downloads a lot; expect 1-2 hours in total."
 # --user 0:0 because both build images declare USER builduser, and the engine
 # needs root: it patches manjaro-tools under /usr/lib and chroots into the
@@ -132,6 +134,7 @@ echo "==> The first build downloads a lot; expect 1-2 hours in total."
     -e BIGCOMMUNITY_BRANCH="$communityBranch" \
     -e COMMUNITY_TESTING="$communityTesting" \
     -e MESA="$mesa" \
+    -e SECUREBOOT="$secureboot" \
     -e WORK_PATH=/build/output \
     "$image" \
     bash /build/iso-profiles/build-iso/build-iso.sh

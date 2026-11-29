@@ -27,6 +27,7 @@ def run_stages(profiles_root, *, args=(), **env):
         "EDITION", "KERNEL", "MANJARO_BRANCH", "BIGLINUX_BRANCH",
         "BIGCOMMUNITY_BRANCH", "RELEASE_TAG", "WORK_PATH", "BUILD_MIRROR",
         "BIGLINUX_REPO_HOST", "COMMUNITY_REPO_HOST", "UNIX_TIMESTAMP", "MESA",
+        "SECUREBOOT",
         "DISTRONAME", "PROFILE_PATH_EDITION", "VOL_ID", "DISTRO_BRANCH",
     ]
     script = (
@@ -71,6 +72,7 @@ def test_the_defaults_are_the_documented_ones(profiles):
     assert code == 0, stderr
     assert values["KERNEL"] == "big"
     assert values["MESA"] == "big"
+    assert values["SECUREBOOT"] == "false"
     assert values["MANJARO_BRANCH"] == "stable"
     assert values["BIGLINUX_BRANCH"] == "stable"
     assert values["BIGCOMMUNITY_BRANCH"] == "stable"
@@ -152,6 +154,8 @@ def test_the_tier_branch_is_the_distributions_own(profiles, distro_env, branch_e
         ({"EDITION": "nosuchedition"}, "profile not found"),
         ({"EDITION": "kde", "MANJARO_BRANCH": "nope"}, "unknown Manjaro branch"),
         ({"EDITION": "kde", "MESA": "nvidia"}, "MESA must be big or manjaro"),
+        ({"EDITION": "kde", "SECUREBOOT": "yes"}, "SECUREBOOT must be true or false"),
+        ({"EDITION": "kde", "SECUREBOOT": "true", "KERNEL": "lts"}, "SECUREBOOT needs a Big kernel"),
         ({"EDITION": "kde", "BIGLINUX_BRANCH": "unstable"}, "unknown BigLinux branch"),
         ({"EDITION": "kde", "BIGCOMMUNITY_BRANCH": "nope"}, "unknown BigCommunity branch"),
         ({"EDITION": "kde", "BUILD_MIRROR": "ftp://example.org"}, "must be an http(s) URL"),
@@ -166,6 +170,13 @@ def test_bad_input_is_rejected_with_a_message(profiles, env, message):
     code, _, stderr = run_stages(profiles, **env)
     assert code != 0
     assert message in stderr
+
+
+@pytest.mark.parametrize("kernel", ["big", "big73"])
+def test_secureboot_takes_big_kernels(profiles, kernel):
+    code, values, stderr = run_stages(profiles, EDITION="kde", SECUREBOOT="true", KERNEL=kernel)
+    assert code == 0, stderr
+    assert values["SECUREBOOT"] == "true"
 
 
 def test_a_checkout_with_no_profile_directory_is_rejected(tmp_path):

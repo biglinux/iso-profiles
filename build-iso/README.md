@@ -94,6 +94,9 @@ configure_build_repos   our repositories into the build pacman config
 patch_manjaro_tools     edit util-iso.sh and util-iso-image.sh
       |
       v
+use_secureboot_loader   SECUREBOOT=true only: the signed EFI loader
+      |
+      v
 configure_profile       rewrite the profile in place
       |
       v
@@ -111,6 +114,7 @@ Stage by stage, in the order `main()` runs them:
 | `prepare_host` | installs the build tools and keyrings, creates loop devices, writes `manjaro-tools.conf` | the container is disposable and ships none of this |
 | `configure_build_repos` | adds the BigLinux repositories to the *build* pacman config, drops the profile's `user-repos.conf`, sets the compression | the chroots must be able to install our packages, not only Manjaro's — from one list, since manjaro-tools concatenates the profile's onto this one and pacman rejects the repeats |
 | `patch_manjaro_tools` | edits `util-iso.sh` / `util-iso-image.sh`: profile path, volume label, kernel check, image cleanups, live-user fix; applies `miso-persistence.patch` to the live hook | none of these have a configuration knob upstream |
+| `use_secureboot_loader` | with `SECUREBOOT=true`: installs `big-secureboot-live` on the build host and puts its signed loader in place of the GRUB `prepare_grub` builds for EFI | firmware with Secure Boot on refuses an unsigned loader |
 | `configure_profile` | rewrites the *profile* in place: branch mirrors, volume label, `KERNEL` placeholders, `/etc/big-release` | the profile in git is branch-agnostic; the build makes it concrete |
 | `run_build` | `buildiso -p <edition> -b <branch> -k <kernel>` | the actual four hours |
 | `collect_output` | writes the **published** ISO name, moves it and its `.pkgs` into `WORK_PATH` | every publisher ships the file under this name; see *The published name* below |
@@ -202,6 +206,7 @@ release build:
 | `EDITION` (or `$1`) | — | **required.** Profile to build (`kde`, `xivastudio`, …) |
 | `KERNEL` | `big` | `big` \| `big<series>` (`big73`) \| `lts` \| `latest` \| `oldlts` |
 | `MESA` | `big` | video driver: `big` swaps Manjaro's mesa and the drivers split out of it for `mesa-big` and `lib32-mesa-big`; `manjaro` keeps the profile's lists |
+| `SECUREBOOT` | `false` | `true` boots the ISO through `big-secureboot-live`'s signed chain (shim, MokManager, the BigLinux GRUB), which starts with Secure Boot on or off; a Big kernel only. `false` keeps the unsigned GRUB of manjaro-tools, which starts with Secure Boot off |
 | `MANJARO_BRANCH` | `stable` | `stable` \| `testing` \| `unstable` |
 | `BIGLINUX_BRANCH` | `stable` | `stable` \| `testing` \| `development` (additive: testing sits *above* stable) |
 | `BIGCOMMUNITY_BRANCH` | `stable` | same, bigcommunity only |
