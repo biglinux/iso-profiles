@@ -520,6 +520,52 @@ configure_build_repos() {
     sed -i 's/256K/1024K/g' /usr/lib/manjaro-tools/util-iso.sh
 }
 
+#--- Secure Boot --------------------------------------------------------------
+
+# big-secureboot-live (biglinux/big-kernel) holds the ISO's signed EFI chain:
+# shim, MokManager, the BigLinux GRUB and its certificate. Only the build host installs it.
+SECUREBOOT_LIVE=/usr/share/big-secureboot-live
+
+install_secureboot_loader() {
+    msg "Installing the ISO's Secure Boot loader (big-secureboot-live)"
+    pacman --config /usr/share/manjaro-tools/pacman-default.conf \
+        -Sy --needed --noconfirm big-secureboot-live
+    local file
+    for file in BOOTX64.EFI mmx64.efi grubx64.efi big-secureboot.der; do
+        [[ -f "$SECUREBOOT_LIVE/$file" ]] || die "big-secureboot-live installed no $SECUREBOOT_LIVE/$file"
+    done
+}
+
+# manjaro-tools' prepare_grub builds an unsigned bootx64.efi twice, in the ISO's
+# /efi/boot and in efi.img, the partition the firmware reads. Both become the
+# loader above, and efi.img grows from 4M to hold it (shim, MokManager and a
+# GRUB that carries its fonts).
+use_secureboot_loader() {
+    local boot="$1"
+    assert_present 'grub-mkimage .*-o ${efi}/${img} ' "$boot"
+    assert_present 'grub-mkimage .*-o ${mnt}/efi/boot/${img} ' "$boot"
+    assert_present 'local size=4M ' "$boot"
+    sed -i \
+        -e 's|grub-mkimage .*-o \(${efi}\)/${img} .*|copy_secureboot_loader \1 ${img}|' \
+        -e 's|grub-mkimage .*-o \(${mnt}/efi/boot\)/${img} .*|copy_secureboot_loader \1 ${img}|' \
+        -e 's|local size=4M |local size=16M |' "$boot"
+    # Unquoted heredoc: SECUREBOOT_LIVE is written in, the arguments are not.
+    cat >>"$boot" <<LOADER
+
+# Added by BigLinux build-iso.sh
+copy_secureboot_loader() {
+    install -m644 "$SECUREBOOT_LIVE/BOOTX64.EFI" "\$1/\$2"
+    install -m644 "$SECUREBOOT_LIVE/mmx64.efi" "$SECUREBOOT_LIVE/grubx64.efi" \\
+        "$SECUREBOOT_LIVE/big-secureboot.der" "\$1/"
+}
+LOADER
+    assert_absent 'grub-mkimage .*-o ${efi}/' "$boot"
+    assert_absent 'grub-mkimage .*-o ${mnt}/efi/' "$boot"
+    assert_present 'copy_secureboot_loader ${efi} ${img}' "$boot"
+    assert_present 'copy_secureboot_loader ${mnt}/efi/boot ${img}' "$boot"
+    assert_present 'local size=16M ' "$boot"
+}
+
 #--- manjaro-tools patches ----------------------------------------------------
 
 # Image cleanups run on rootfs, desktopfs and livefs. Unlike upstream's
@@ -680,6 +726,7 @@ patch_manjaro_tools() {
 
     add_image_cleanups "$image" "$iso"
     keep_release_identity "$image"
+    use_secureboot_loader /usr/lib/manjaro-tools/util-iso-boot.sh
 
     # manjaro-live-setup must produce a usable live home (see the script).
     bash "$scriptDir/patch-live-setup.sh"
@@ -1018,6 +1065,7 @@ main() {
     resolve_kernel
     prepare_host
     configure_build_repos
+    install_secureboot_loader
     patch_manjaro_tools
     configure_profile
     run_build
