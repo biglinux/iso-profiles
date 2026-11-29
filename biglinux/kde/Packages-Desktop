@@ -2,7 +2,6 @@
 big-parental-controls
 qbittorrent
 big-preload
-kfind
 kdialog
 pavucontrol-qt
 kscreen
@@ -38,7 +37,6 @@ rootactions-servicemenu-biglinux
 biglinux-session-and-themes
 biglinux-themes-gui
 sddm-theme-biglinux
-sddm-xorg-failsafe
 libreoffice-fresh
 libreoffice-fresh-pt-br
 brave-browser
@@ -143,9 +141,7 @@ flatpak-kcm  # ou flatseal
 
 ## Graphics
 >multilib lib32-libva-intel-driver
->multilib lib32-libva-mesa-driver
 libva-intel-driver
-libva-mesa-driver
 mesa-utils
 >multilib lib32-mesa-utils
 

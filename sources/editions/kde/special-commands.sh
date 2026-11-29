@@ -10,9 +10,10 @@ set -euo pipefail
 #
 # Packages-Desktop is the one list with no Manjaro base: the workflow writes
 # Desktop-add over it instead of appending to upstream. These three sections
-# are the parts we do want verbatim from upstream -- this is where the printing
-# stack and the VA-API drivers come from, so look here before concluding a
-# package is missing from Desktop-add.
+# are the parts we do want from upstream, all but the libva-mesa-driver names
+# dropped below -- this is where the printing stack and the Intel VA-API
+# drivers come from, so look here before concluding a package is missing from
+# Desktop-add.
 #
 # Sections run from an exact header down to the first blank line (including
 # whitespace-only lines). Validate every section before appending any of them:
@@ -43,13 +44,18 @@ done
 # Command substitution strips trailing newlines; restore the section separator.
 printf '%s\n\n' "${sectionContents[@]}" >> "$generatedDesktop"
 
+# Mesa ships the VA-API driver: libva-mesa-driver and its lib32 name resolve
+# only through Mesa's provides.
+sed -i -E '/^(>multilib )?(lib32-)?libva-mesa-driver$/d' "$generatedDesktop"
+
 # BigLinux KDE installs its drivers with big-driver-manager-cli (live session
 # and installer), not mhwd. XivaStudio keeps mhwd for now, so this lives here
 # and not in sources/common: mhwd-live stays off in the live session, and the
-# offline repository drops what only mhwd's old configurations used.
+# offline repository drops what only mhwd's old configurations used. The Xorg
+# video drivers go too: nothing runs an Xorg session on Plasma 6.8.
 sed -i "s/^disable_systemd_live=('/disable_systemd_live=('mhwd-live' '/" biglinux/kde/profile.conf
 grep -q "^disable_systemd_live=('mhwd-live'" biglinux/kde/profile.conf
-grep -vE '(^|[[:space:]])(KERNEL-bbswitch|bumblebee|primus|lib32-primus|xf86-video-(intel|sisusb|voodoo|dummy))$' \
+grep -vE '(^|[[:space:]])(KERNEL-bbswitch|bumblebee|primus|lib32-primus|libxvmc|xf86-video-(amdgpu|ati|dummy|fbdev|intel|nouveau|sisusb|vesa|voodoo))$' \
     biglinux/kde/Packages-Mhwd > biglinux/kde/Packages-Mhwd.new
 mv biglinux/kde/Packages-Mhwd.new biglinux/kde/Packages-Mhwd
 
