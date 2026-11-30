@@ -6,7 +6,7 @@ from pathlib import Path
 
 EXPECTED = {"kate-save-reopen", "konsole-execute", "dolphin-rename", "brave-live-region"}
 LIMITS = ("Somente percursos com evidência registrada são avaliados. Este relatório não certifica "
-          "o desktop inteiro, a ativação nativa do leitor, SDDM, desbloqueio, diálogos de "
+          "o desktop inteiro, a ativação nativa do leitor, a tela de login, desbloqueio, diálogos de "
           "autorização, todo o instalador, todos os temas, áudio audível ou dispositivo braille.")
 
 

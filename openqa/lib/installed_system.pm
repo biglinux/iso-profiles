@@ -109,22 +109,22 @@ sub assert_display_manager {
     reset_consoles;
     select_console 'user-virtio-terminal';
     select_console 'sut';
-    my $exit_code = atspi->run_command_until('pgrep -x sddm >/dev/null 2>&1', 60);
+    my $exit_code = atspi->run_command_until('pgrep -x plasmalogin >/dev/null 2>&1', 60);
     die 'The installed system did not start its display manager'
       unless defined $exit_code && $exit_code == 0;
     record_info 'Installed boot',
-      'The installed system booted, its account authenticates and SDDM is running';
+      'The installed system booted, its account authenticates and Plasma Login is running';
 }
 
 # The greeter process is the accessible-free way to know the login screen is
-# up: SDDM's own QML greeter publishes no useful accessibility tree, and its
-# appearance is exactly what a theme change is allowed to alter.
+# up, whatever the greeter looks like. pgrep -x would miss it: the kernel keeps
+# only 15 characters of a process name.
 sub assert_greeter {
     my $exit_code = atspi->run_command_until(
-        'pgrep -f "sddm-greeter" >/dev/null 2>&1', 60);
+        'pgrep -f "plasma-login-greeter" >/dev/null 2>&1', 60);
     die 'The installed system did not show its login greeter'
       unless defined $exit_code && $exit_code == 0;
-    record_info 'Installed greeter', 'The SDDM greeter process is running';
+    record_info 'Installed greeter', 'The Plasma Login greeter process is running';
 }
 
 sub assert_desktop {

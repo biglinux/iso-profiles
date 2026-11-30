@@ -36,7 +36,6 @@ bigcontrolcenter
 rootactions-servicemenu-biglinux
 biglinux-session-and-themes
 biglinux-themes-gui
-sddm-theme-biglinux
 libreoffice-fresh
 libreoffice-fresh-pt-br
 brave-browser
@@ -55,8 +54,8 @@ gufw
 kamera
 
 ## Display manager
-sddm
-sddm-kcm
+plasma-login-manager
+plasma-login-manager-theme-biglinux
 
 ## Plasma
 plasma-keyboard

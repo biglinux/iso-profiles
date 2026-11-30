@@ -59,16 +59,20 @@ grep -vE '(^|[[:space:]])(KERNEL-bbswitch|bumblebee|primus|lib32-primus|libxvmc|
     biglinux/kde/Packages-Mhwd > biglinux/kde/Packages-Mhwd.new
 mv biglinux/kde/Packages-Mhwd.new biglinux/kde/Packages-Mhwd
 
-# BigLinux KDE boots Plasma on Wayland only: its boot menu and SDDM
-# configuration replace the common ones, and the installed system takes SDDM's
-# own PAM file. XivaStudio keeps the common files.
+# BigLinux KDE boots Plasma on Wayland only and logs in with Plasma Login,
+# which needs no X server: SDDM depends on xorg-server. Its boot menu replaces
+# the common one, and the common SDDM files go. XivaStudio keeps the common
+# files.
 # kept: whole copies, so the shipped KDE files read as they are instead of as
-# sed edits of the common ones; a fix to grub.cfg or sddm.conf in
-# sources/common must be made in editions/kde/overlays as well.
-cp -r sources/editions/kde/overlays/root/. biglinux/kde/root-overlay/
+# sed edits of the common ones; a fix to grub.cfg in sources/common must be
+# made in editions/kde/overlays as well.
 cp -r sources/editions/kde/overlays/live/. biglinux/kde/live-overlay/
+rm -r biglinux/kde/root-overlay/etc/sddm.conf biglinux/kde/root-overlay/etc/sddm.conf.d \
+    biglinux/kde/live-overlay/etc/sddm.conf biglinux/kde/live-overlay/etc/sddm.conf.d
 rm biglinux/kde/root-overlay/etc/pam.d/sddm
 rmdir biglinux/kde/root-overlay/etc/pam.d
+sed -i 's/^displaymanager="sddm"$/displaymanager="plasmalogin"/' biglinux/kde/profile.conf
+grep -qx 'displaymanager="plasmalogin"' biglinux/kde/profile.conf
 # The installer-only entry needs the biglinux-livecd that starts it in
 # kwin_wayland, and the text-mode and media-check entries the one that keeps
 # systemd.unit and checksum off the installed kernel line.
