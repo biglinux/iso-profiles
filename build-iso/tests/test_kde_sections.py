@@ -147,7 +147,7 @@ def test_kde_keeps_wayland_only_changes(tmp_path):
     proc, generated = run_sections(tmp_path, upstream_text(sections))
     assert proc.returncode == 0, proc.stderr
     live = (generated.parent / "Packages-Live").read_text(encoding="utf-8").splitlines()
-    assert live == ["calamares", "biglinux-livecd>=26.11.25-2022", "memtest86+"]
+    assert live == ["calamares", "biglinux-livecd>=26.11.30-2013", "memtest86+"]
     profile = (generated.parent / "profile.conf").read_text(encoding="utf-8").splitlines()
     assert profile[0] == 'displaymanager="plasmalogin"'
     assert not (generated.parent / "root-overlay/etc/pam.d").exists()

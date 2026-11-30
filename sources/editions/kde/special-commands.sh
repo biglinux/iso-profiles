@@ -73,8 +73,9 @@ rm biglinux/kde/root-overlay/etc/pam.d/sddm
 rmdir biglinux/kde/root-overlay/etc/pam.d
 sed -i 's/^displaymanager="sddm"$/displaymanager="plasmalogin"/' biglinux/kde/profile.conf
 grep -qx 'displaymanager="plasmalogin"' biglinux/kde/profile.conf
-# The installer-only entry needs the biglinux-livecd that starts it in
-# kwin_wayland, and the text-mode and media-check entries the one that keeps
-# systemd.unit and checksum off the installed kernel line.
-sed -i 's/^biglinux-livecd>=.*/biglinux-livecd>=26.11.25-2022/' biglinux/kde/Packages-Live
-grep -qx 'biglinux-livecd>=26.11.25-2022' biglinux/kde/Packages-Live
+# The live session needs the biglinux-livecd that starts it from Plasma Login
+# and has the installer enable Plasma Login; the installer-only entry, the one
+# that starts it in kwin_wayland; and the text-mode and media-check entries,
+# the one that keeps systemd.unit and checksum off the installed kernel line.
+sed -i 's/^biglinux-livecd>=.*/biglinux-livecd>=26.11.30-2013/' biglinux/kde/Packages-Live
+grep -qx 'biglinux-livecd>=26.11.30-2013' biglinux/kde/Packages-Live
