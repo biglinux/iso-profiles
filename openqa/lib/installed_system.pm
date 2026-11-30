@@ -116,15 +116,15 @@ sub assert_display_manager {
       'The installed system booted, its account authenticates and Plasma Login is running';
 }
 
-# The greeter process is the accessible-free way to know the login screen is
-# up, whatever the greeter looks like. pgrep -x would miss it: the kernel keeps
-# only 15 characters of a process name.
+# The BigLinux login theme logs its marker once the login form is built and
+# takes keys. The greeter process alone is no sign of that: the theme's wrapper
+# runs before anything is drawn, and a password typed then is lost.
 sub assert_greeter {
     my $exit_code = atspi->run_command_until(
-        'pgrep -f "plasma-login-greeter" >/dev/null 2>&1', 60);
+        'test -n "$(journalctl -b -o cat --no-pager -g "biglinux-login-theme: loaded" 2>/dev/null)"', 60);
     die 'The installed system did not show its login greeter'
       unless defined $exit_code && $exit_code == 0;
-    record_info 'Installed greeter', 'The Plasma Login greeter process is running';
+    record_info 'Installed greeter', 'The Plasma Login greeter drew its login form';
 }
 
 sub assert_desktop {
