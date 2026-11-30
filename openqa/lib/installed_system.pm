@@ -109,22 +109,22 @@ sub assert_display_manager {
     reset_consoles;
     select_console 'user-virtio-terminal';
     select_console 'sut';
-    my $exit_code = atspi->run_command_until('pgrep -x sddm >/dev/null 2>&1', 60);
+    my $exit_code = atspi->run_command_until('pgrep -x plasmalogin >/dev/null 2>&1', 60);
     die 'The installed system did not start its display manager'
       unless defined $exit_code && $exit_code == 0;
     record_info 'Installed boot',
-      'The installed system booted, its account authenticates and SDDM is running';
+      'The installed system booted, its account authenticates and Plasma Login is running';
 }
 
-# The greeter process is the accessible-free way to know the login screen is
-# up: SDDM's own QML greeter publishes no useful accessibility tree, and its
-# appearance is exactly what a theme change is allowed to alter.
+# The BigLinux login theme logs its marker once the login form is built and
+# takes keys. The greeter process alone is no sign of that: the theme's wrapper
+# runs before anything is drawn, and a password typed then is lost.
 sub assert_greeter {
     my $exit_code = atspi->run_command_until(
-        'pgrep -f "sddm-greeter" >/dev/null 2>&1', 60);
+        'test -n "$(journalctl -b -o cat --no-pager -g "biglinux-login-theme: loaded" 2>/dev/null)"', 60);
     die 'The installed system did not show its login greeter'
       unless defined $exit_code && $exit_code == 0;
-    record_info 'Installed greeter', 'The SDDM greeter process is running';
+    record_info 'Installed greeter', 'The Plasma Login greeter drew its login form';
 }
 
 sub assert_desktop {

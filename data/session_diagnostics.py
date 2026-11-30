@@ -16,9 +16,10 @@ import time
 ENVIRONMENT_KEYS = frozenset({"DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY",
     "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "XDG_RUNTIME_DIR",
     "DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS", "GTK_A11Y", "NO_AT_BRIDGE"})
-DESKTOP_PROCESSES = frozenset({"sddm", "sddm-greeter", "sddm-greeter-qt6", "Xorg",
-    "Xwayland", "kwin_wayland", "kwin_x11", "plasmashell", "gnome-shell",
-    "at-spi-bus-laun", "at-spi2-registr"})
+# /proc/PID/comm keeps 15 characters: plasma-login-greeter reads plasma-login-gr.
+DESKTOP_PROCESSES = frozenset({"plasmalogin", "plasma-login-gr", "sddm", "sddm-greeter",
+    "sddm-greeter-qt6", "Xorg", "Xwayland", "kwin_wayland", "kwin_x11", "plasmashell",
+    "gnome-shell", "at-spi-bus-laun", "at-spi2-registr"})
 PROPERTIES = ["-p", "ActiveState", "-p", "SubState", "-p", "Result", "-p", "ExecMainStatus"]
 MAX_OUTPUT = 24000
 

@@ -229,8 +229,9 @@ That is not the whole story either: `editions/kde/special-commands.sh` then
 grafts three sections copied out of Manjaro's own KDE profile — `## Printing`,
 `## Graphics` and `## Misc`, without the `libva-mesa-driver` names. Which means
 the Intel VA-API drivers and `mesa-utils` are *not* in `Desktop-add`, they
-arrive from upstream; Mesa's VA-API driver ships in `mesa` itself, and
-`xorg-server` comes in as a dependency of `sddm`.
+arrive from upstream; Mesa's VA-API driver ships in `mesa` itself. The
+edition logs in with `plasma-login-manager`, so no X server is installed:
+X11 programs run under `xorg-xwayland`.
 
 So before you conclude "this package is missing" and add it: look in
 `special-commands.sh` first. It is probably already there, twice.
