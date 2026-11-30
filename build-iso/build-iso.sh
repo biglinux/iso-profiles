@@ -977,17 +977,7 @@ configure_profile() {
     sed -i "s/label=.*/label=${VOL_ID}/" "$PROFILE_PATH_EDITION/profile.conf"
     assert_present "label=${VOL_ID}" "$PROFILE_PATH_EDITION/profile.conf"
 
-    msg "Selecting kernel linux${KERNEL_NAME} in the package lists"
-    local pkg_file
-    for pkg_file in "$PROFILE_PATH_EDITION"/Packages-*; do
-        # Drop any kernel the profile hardcodes, then fill the KERNEL
-        # placeholders (KERNEL, KERNEL-headers, KERNEL-nvidia, ...).
-        sed -i '/^linux[0-9]/d; /^linux-latest/d' "$pkg_file"
-        sed -i "s/^KERNEL\b/linux${KERNEL_NAME}/" "$pkg_file"
-    done
-    # Every placeholder must be gone: a leftover literal "KERNEL" line makes
-    # pacman fail deep inside the chroot, an hour into the build.
-    assert_absent '^KERNEL' "$PROFILE_PATH_EDITION"/Packages-*
+    select_kernel_packages
 
     msg "Writing /etc/big-release"
     local release_file="$PROFILE_PATH_EDITION/root-overlay/etc/big-release"
@@ -998,6 +988,25 @@ configure_profile() {
         echo "EDITION=$EDITION"
         echo "UNIX_TIMESTAMP=$UNIX_TIMESTAMP"
     } >>"$release_file"
+}
+
+select_kernel_packages() {
+    msg "Selecting kernel linux${KERNEL_NAME} in the package lists"
+    local pkg_file
+    for pkg_file in "$PROFILE_PATH_EDITION"/Packages-*; do
+        # Drop any kernel the profile hardcodes, then fill the KERNEL
+        # placeholders (KERNEL, KERNEL-headers, KERNEL-nvidia, ...).
+        sed -i '/^linux[0-9]/d; /^linux-latest/d' "$pkg_file"
+        # The Big kernels have no nvidia-470xx module: its lines would name a
+        # package no repository has, and its tools a driver that cannot load.
+        if [[ $KERNEL_NAME == -big* ]]; then
+            sed -i '/470xx/d' "$pkg_file"
+        fi
+        sed -i "s/^KERNEL\b/linux${KERNEL_NAME}/" "$pkg_file"
+    done
+    # Every placeholder must be gone: a leftover literal "KERNEL" line makes
+    # pacman fail deep inside the chroot, an hour into the build.
+    assert_absent '^KERNEL' "$PROFILE_PATH_EDITION"/Packages-*
 }
 
 #--- build and output ---------------------------------------------------------
