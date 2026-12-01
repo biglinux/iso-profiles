@@ -4,3 +4,12 @@ big-store
 btchip-udev
 nintendo-udev
 allow-input-accelerometer-udev
+trezor-udev
+keepkey-udev
+mooltipass-udev
+usbasp-udev
+usbtinyisp-udev
+avrisp-udev
+crazyflie-udev
+crazyradio-udev
+adafruit-boards-udev

@@ -141,3 +141,5 @@ rtkit
 
 ## Ledger wallets, every model, in place of btchip-udev
 ledger-udev
+# Wallets, AVR programmers and maker boards, in place of nine AUR udev packages
+big-udev-rules
