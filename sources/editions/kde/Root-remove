@@ -13,3 +13,4 @@ avrisp-udev
 crazyflie-udev
 crazyradio-udev
 adafruit-boards-udev
+bitbox-udev
