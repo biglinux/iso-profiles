@@ -138,3 +138,6 @@ flatpak-kcm  # ou flatseal
 
 # Real-time scheduling for PipeWire's audio threads, through D-Bus activation
 rtkit
+
+## Ledger wallets, every model, in place of btchip-udev
+ledger-udev

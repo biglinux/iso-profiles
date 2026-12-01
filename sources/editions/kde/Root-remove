@@ -1,3 +1,6 @@
 mhwd
 gnome-network-displays
 big-store
+btchip-udev
+nintendo-udev
+allow-input-accelerometer-udev
