@@ -135,3 +135,6 @@ resources
 ## Flatpak support
 libpamac-flatpak-plugin
 flatpak-kcm  # ou flatseal
+
+# Real-time scheduling for PipeWire's audio threads, through D-Bus activation
+rtkit
