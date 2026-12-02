@@ -285,3 +285,19 @@ def test_the_cleanup_runs_on_the_installed_images_too(tmp_path):
     assert "make_image_root()" in source
     assert "make_image_desktop()" in source
     assert source.count('mkiso_build_iso_cleanups "${path}"') == 2
+
+
+def test_an_empty_localtime_placeholder_is_removed(tmp_path):
+    """Guards: regression: systemd warning that /etc/localtime is no link.
+
+    The chroot leaves an empty file behind; a real zone link stays.
+    """
+    etc = tmp_path / "image/etc"
+    etc.mkdir(parents=True)
+    (etc / "localtime").touch()
+    _removed, image = run_cleanups(tmp_path, installed=[], lists={})
+    assert not (image / "etc/localtime").exists()
+
+    (etc / "localtime").symlink_to("../usr/share/zoneinfo/UTC")
+    _removed, image = run_cleanups(tmp_path, installed=[], lists={})
+    assert (image / "etc/localtime").is_symlink()

@@ -625,6 +625,13 @@ mkiso_build_iso_cleanups() {
 
     rm -rf "$cpath/usr/share/doc"/* 2> /dev/null
 
+    # The chroot leaves an empty /etc/localtime behind as a bind mount point;
+    # systemd then warns that it is not a link to a time zone. Without it the
+    # live session runs on UTC until the setup wizard sets the zone.
+    if [[ -f "$cpath/etc/localtime" && ! -L "$cpath/etc/localtime" && ! -s "$cpath/etc/localtime" ]]; then
+        rm -f "$cpath/etc/localtime"
+    fi
+
     local libreoffice_path="$cpath/usr/lib/libreoffice/share/config"
     if [[ -d "$libreoffice_path" ]]; then
         rm -f "$libreoffice_path"/images_{karasa_jaga,elementary,sukapura}* 2> /dev/null
