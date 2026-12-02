@@ -263,7 +263,6 @@ ttf-lato
 
 ## Package management
 # BigLinux
-  big-store
   biglinux-keyring
   biglinux-updates-tweaks
   pamac-updates-menu
@@ -384,27 +383,14 @@ ifuse
 smartmontools
 
 #udev
-usbasp-udev
-trezor-udev
 numworks-udev
 apple-superdrive-udev
 nx-udev
 xr-hardware
-keepkey-udev
-bitbox-udev
-adafruit-boards-udev
-allow-input-accelerometer-udev
-avrisp-udev
-btchip-udev
-crazyflie-udev
-crazyradio-udev
 duckypad-udev
-mooltipass-udev
-nintendo-udev
 onlykey-udev
 openrgb
 signal-hound-udev
-usbtinyisp-udev
 usb-dirty-pages-udev
 game-devices-udev
 mtools
