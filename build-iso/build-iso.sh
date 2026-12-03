@@ -626,10 +626,11 @@ mkiso_build_iso_cleanups() {
     rm -rf "$cpath/usr/share/doc"/* 2> /dev/null
 
     # The chroot leaves an empty /etc/localtime behind as a bind mount point;
-    # systemd then warns that it is not a link to a time zone. Without it the
-    # live session runs on UTC until the setup wizard sets the zone.
+    # systemd then warns that it is not a link to a time zone. A missing one
+    # is worse: systemd-firstboot stops the boot on the console to ask for a
+    # zone. The image runs on UTC until the setup wizard sets the zone.
     if [[ -f "$cpath/etc/localtime" && ! -L "$cpath/etc/localtime" && ! -s "$cpath/etc/localtime" ]]; then
-        rm -f "$cpath/etc/localtime"
+        ln -sf ../usr/share/zoneinfo/UTC "$cpath/etc/localtime"
     fi
 
     local libreoffice_path="$cpath/usr/lib/libreoffice/share/config"

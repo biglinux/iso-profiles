@@ -20,6 +20,7 @@
 # from the text the engine appends to manjaro-tools and run against a chroot
 # stub, so no container and no root are needed.
 
+import os
 import re
 import subprocess
 
@@ -287,8 +288,9 @@ def test_the_cleanup_runs_on_the_installed_images_too(tmp_path):
     assert source.count('mkiso_build_iso_cleanups "${path}"') == 2
 
 
-def test_an_empty_localtime_placeholder_is_removed(tmp_path):
-    """Guards: regression: systemd warning that /etc/localtime is no link.
+def test_an_empty_localtime_placeholder_becomes_utc(tmp_path):
+    """Guards: regression: systemd warning that /etc/localtime is no link,
+    and systemd-firstboot asking for a zone on the console when it is gone.
 
     The chroot leaves an empty file behind; a real zone link stays.
     """
@@ -296,8 +298,9 @@ def test_an_empty_localtime_placeholder_is_removed(tmp_path):
     etc.mkdir(parents=True)
     (etc / "localtime").touch()
     _removed, image = run_cleanups(tmp_path, installed=[], lists={})
-    assert not (image / "etc/localtime").exists()
+    assert os.readlink(image / "etc/localtime") == "../usr/share/zoneinfo/UTC"
 
-    (etc / "localtime").symlink_to("../usr/share/zoneinfo/UTC")
+    (etc / "localtime").unlink()
+    (etc / "localtime").symlink_to("../usr/share/zoneinfo/America/Sao_Paulo")
     _removed, image = run_cleanups(tmp_path, installed=[], lists={})
-    assert (image / "etc/localtime").is_symlink()
+    assert os.readlink(image / "etc/localtime") == "../usr/share/zoneinfo/America/Sao_Paulo"
