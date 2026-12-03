@@ -120,8 +120,12 @@ echo "==> The first build downloads a lot; expect 1-2 hours in total."
 # stacks overlay mounts there, and the container's own overlay root cannot be
 # an overlay upperdir. --rm removes the volumes with the container.
 #
+# The engine stages files into the copy as root; they go back to the caller so
+# the copy can be removed on exit.
+#
 # --cpu-shares 2 is cgroup cpu.weight 1: the build keeps every idle core and
 # yields them to whatever the person is using.
+# shellcheck disable=SC2016 # HOST_OWNER and status expand inside the container
 "$engine" run --rm --privileged --user 0:0 --cpu-shares 2 \
     --mount type=volume,destination=/var/lib/manjaro-tools/buildiso \
     --mount type=volume,destination=/var/cache/manjaro-tools/iso \
@@ -136,8 +140,11 @@ echo "==> The first build downloads a lot; expect 1-2 hours in total."
     -e MESA="$mesa" \
     -e SECUREBOOT="$secureboot" \
     -e WORK_PATH=/build/output \
+    -e HOST_OWNER="$(id -u):$(id -g)" \
     "$image" \
-    bash /build/iso-profiles/build-iso/build-iso.sh
+    bash -c 'bash /build/iso-profiles/build-iso/build-iso.sh; status=$?
+        chown -R "$HOST_OWNER" /build/iso-profiles
+        exit "$status"'
 
 echo "==> Done. ISO in $outputDir:"
 ls -lh "$outputDir"/*.iso
