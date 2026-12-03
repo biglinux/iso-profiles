@@ -14,3 +14,4 @@ crazyflie-udev
 crazyradio-udev
 adafruit-boards-udev
 bitbox-udev
+gnome-keyring
