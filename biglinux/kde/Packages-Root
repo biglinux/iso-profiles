@@ -376,7 +376,6 @@ libappindicator
 xdg-user-dirs
 xdg-desktop-portal-kde
 appimagelauncher
-gnome-keyring
 appmenu-gtk-module
 xdg-utils
 libmspack
