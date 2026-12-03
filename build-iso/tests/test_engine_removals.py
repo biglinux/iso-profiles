@@ -199,11 +199,12 @@ def cleanups_function():
     return body.group(1)
 
 
-def run_cleanups(tmp_path, installed, lists):
+def run_cleanups(tmp_path, installed, lists, provided=()):
     """Run the cleanup over a fake image root, with chroot and pacman stubbed.
 
-    The stub answers `pacman -Qi` from *installed* and appends every removal to
-    a log, which is what the assertions read.
+    The stub answers `pacman -Qq` from *installed* and, as pacman does,
+    `pacman -Qi` for those names and the *provided* ones too. Every removal is
+    appended to a log, which is what the assertions read.
     """
     image = tmp_path / "image"
     staged = image / "var/lib/packages-remove"
@@ -217,7 +218,8 @@ def run_cleanups(tmp_path, installed, lists):
             shift            # the image path
             shift            # pacman
             case "$1" in
-                -Qi) grep -qx "$2" "{tmp_path}/installed" ;;
+                -Qq) cat "{tmp_path}/installed" ;;
+                -Qi) grep -qx "$2" "{tmp_path}/installed" "{tmp_path}/provided" ;;
                 -Rdd) printf '%s\\n' "$3" >> "{log}" ;;
             esac
         }}
@@ -225,6 +227,7 @@ def run_cleanups(tmp_path, installed, lists):
         mkiso_build_iso_cleanups "{image}"
     """
     (tmp_path / "installed").write_text("\n".join(installed) + "\n", encoding="utf-8")
+    (tmp_path / "provided").write_text("".join(f"{name}\n" for name in provided), encoding="utf-8")
     log.touch()
     proc = subprocess.run(
         ["bash", "-c", script], check=False, capture_output=True, text=True,
@@ -267,6 +270,17 @@ def test_comments_and_modifiers_are_understood_in_the_chroot(tmp_path):
 
     assert removed == ["vim"]
 
+
+def test_a_provider_of_a_listed_name_stays(tmp_path):
+    # game-devices-udev provides nintendo-udev, which Root-remove lists.
+    removed, _image = run_cleanups(
+        tmp_path,
+        installed=["game-devices-udev"],
+        lists={"Root-remove": "nintendo-udev\n"},
+        provided=["nintendo-udev"],
+    )
+
+    assert removed == []
 
 def test_the_lists_do_not_reach_the_iso(tmp_path):
     # They are build instructions staged in root-overlay; leaving them behind

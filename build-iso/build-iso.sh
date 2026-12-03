@@ -606,13 +606,16 @@ mkiso_build_iso_cleanups() {
     # desktopfs built on top of it.
     local remove_dir="$cpath/var/lib/packages-remove"
     if [[ -d "$remove_dir" ]]; then
-        local remove_file package
+        local remove_file package installed
+        # By exact name: pacman -Qi also answers for a package that provides
+        # the name, such as game-devices-udev for nintendo-udev, which must stay.
+        installed=$(chroot "$cpath" pacman -Qq)
         for remove_file in "$remove_dir"/*-remove; do
             [[ -f "$remove_file" ]] || continue
             echo "[CLEANUP] applying $(basename "$remove_file")"
             while read -r package _; do
                 [[ -n "$package" && "$package" != \#* ]] || continue
-                if chroot "$cpath" pacman -Qi "$package" &> /dev/null; then
+                if grep -Fxq -- "$package" <<< "$installed"; then
                     echo "[CLEANUP] removing $package"
                     chroot "$cpath" pacman -Rdd --noconfirm "$package" &> /dev/null ||
                         echo "[CLEANUP] could not remove $package"
