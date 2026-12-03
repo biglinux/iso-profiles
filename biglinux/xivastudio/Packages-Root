@@ -175,6 +175,7 @@ wl-mirror
 ## Virtual Machines
 open-vm-tools
 qemu-guest-agent
+spice-vdagent
 ## Imported from live
 virtualbox-guest-utils
 
