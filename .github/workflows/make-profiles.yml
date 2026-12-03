@@ -118,6 +118,14 @@ jobs:
               if [ -e "$src/Root-remove" ]; then
                   grep -vF -f "$src/Root-remove" "$commonBase/Packages-Root" > "$out/Packages-Root"
               fi
+              # The lists also travel with the edition: build-iso.sh removes
+              # what they name again after the install, which is the only
+              # step that catches a package pulled in as a dependency.
+              for remove in "$src"/*-remove; do
+                  if [ -e "$remove" ]; then
+                      cp "$remove" "$out/"
+                  fi
+              done
               if [ -e "$src/Live-add" ]; then
                   cat "$src/Live-add" >> "$out/Packages-Live"
               fi
