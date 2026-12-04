@@ -130,6 +130,9 @@ jobs:
                       cp "$remove" "$out/"
                   fi
               done
+              if [ -e "$src/Root-add" ]; then
+                  cat "$src/Root-add" >> "$out/Packages-Root"
+              fi
               if [ -e "$src/Live-add" ]; then
                   cat "$src/Live-add" >> "$out/Packages-Live"
               fi
