@@ -601,18 +601,23 @@ mkiso_build_iso_cleanups() {
     # ignoring the dependency that pulled it in. Same as the previous
     # generator (talesam/build-iso), which is where this was lost.
     #
-    # A missing package is normal, not an error: each list is applied to every
-    # image, and a package removed from the rootfs is already gone in the
-    # desktopfs built on top of it.
+    # A missing package is normal, not an error: a list names packages a
+    # profile may or may not pull in.
     local remove_dir="$cpath/var/lib/packages-remove"
     if [[ -d "$remove_dir" ]]; then
-        local remove_file package
+        local remove_file package installed
+        # By exact name: pacman -Qi also answers for a package that provides
+        # the name, such as game-devices-udev for nintendo-udev, which must stay.
+        if ! installed=$(chroot "$cpath" pacman -Qq); then
+            echo "[CLEANUP] could not list the installed packages"
+            return 1
+        fi
         for remove_file in "$remove_dir"/*-remove; do
             [[ -f "$remove_file" ]] || continue
             echo "[CLEANUP] applying $(basename "$remove_file")"
             while read -r package _; do
                 [[ -n "$package" && "$package" != \#* ]] || continue
-                if chroot "$cpath" pacman -Qi "$package" &> /dev/null; then
+                if grep -Fxq -- "$package" <<< "$installed"; then
                     echo "[CLEANUP] removing $package"
                     chroot "$cpath" pacman -Rdd --noconfirm "$package" &> /dev/null ||
                         echo "[CLEANUP] could not remove $package"
@@ -624,6 +629,14 @@ mkiso_build_iso_cleanups() {
     fi
 
     rm -rf "$cpath/usr/share/doc"/* 2> /dev/null
+
+    # The chroot leaves an empty /etc/localtime behind as a bind mount point;
+    # systemd then warns that it is not a link to a time zone. A missing one
+    # is worse: systemd-firstboot stops the boot on the console to ask for a
+    # zone. The image runs on UTC until the setup wizard sets the zone.
+    if [[ -f "$cpath/etc/localtime" && ! -L "$cpath/etc/localtime" && ! -s "$cpath/etc/localtime" ]]; then
+        ln -sf ../usr/share/zoneinfo/UTC "$cpath/etc/localtime"
+    fi
 
     local libreoffice_path="$cpath/usr/lib/libreoffice/share/config"
     if [[ -d "$libreoffice_path" ]]; then
@@ -721,6 +734,13 @@ patch_manjaro_tools() {
     sed -i "s/iso_label=.*/iso_label=${VOL_ID}/" "$iso"
     assert_present "iso_label=${VOL_ID}" "$iso"
 
+    # The menu's memory test on UEFI: manjaro-tools copies only the BIOS
+    # binary, and the live image's memtest86+-efi carries the EFI one.
+    local boot=/usr/lib/manjaro-tools/util-iso-boot.sh
+    assert_present 'cp [$]1/boot/memtest86+/memtest.bin [$]2/memtest$' "$boot"
+    sed -i '/cp $1\/boot\/memtest86+\/memtest.bin $2\/memtest$/a\    cp $1/boot/memtest86+/memtest86x64.efi $2/memtest-efi' "$boot"
+    assert_present 'memtest86x64.efi [$]2/memtest-efi' "$boot"
+
     # Live initrd: plymouth draws on the firmware framebuffer (simpledrm), and
     # the GPU drivers load from the root image. GRUB reads the initrd through
     # the firmware, slowly on USB sticks: kms and miso_kms add every DRM driver
@@ -762,13 +782,14 @@ patch_manjaro_tools() {
 #      is the step that catches a package pulled in as a dependency, and the
 #      only reason `vim` ever leaves the image.
 #
-# The lists travel to step 2 inside root-overlay, the way the previous
-# generator (talesam/build-iso) carried them. Both halves were lost when the
-# build moved into this engine; only the first one is visible in a profile, so
+# The lists travel to step 2 inside the overlay of the image that installs
+# their packages, the way the previous generator (talesam/build-iso) carried
+# them: each image's cleanup applies what it finds and deletes it, and the next
+# image is built on top of the cleaned one. Both halves were lost when the build
+# moved into this engine; only the first one is visible in a profile, so
 # restoring it alone still shipped vim.
 apply_profile_removals() {
-    local remove_file target list
-    local staging="$PROFILE_PATH_EDITION/root-overlay/var/lib/packages-remove"
+    local remove_file target list overlay
 
     for remove_file in Root-remove Live-remove Mhwd-remove Desktop-remove; do
         list="$PROFILE_PATH_EDITION/$remove_file"
@@ -776,8 +797,13 @@ apply_profile_removals() {
 
         # Every list is staged, including one whose Packages-* file does not
         # exist: what it names may still be installed as a dependency.
+        case $remove_file in
+            Desktop-remove) overlay=desktop-overlay ;;
+            Live-remove) overlay=live-overlay ;;
+            *) overlay=root-overlay ;;
+        esac
         msg "Staging $remove_file for post-install removal"
-        install -Dm644 "$list" "$staging/$remove_file"
+        install -Dm644 "$list" "$PROFILE_PATH_EDITION/$overlay/var/lib/packages-remove/$remove_file"
 
         target="$PROFILE_PATH_EDITION/Packages-${remove_file%-remove}"
         if [[ ! -f "$target" ]]; then

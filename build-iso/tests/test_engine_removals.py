@@ -20,6 +20,7 @@
 # from the text the engine appends to manjaro-tools and run against a chroot
 # stub, so no container and no root are needed.
 
+import os
 import re
 import subprocess
 
@@ -160,21 +161,30 @@ def test_a_removal_without_a_target_is_skipped(tmp_path, missing):
 
 #--- the staging half ---------------------------------------------------------
 
-STAGING = "root-overlay/var/lib/packages-remove"
+STAGING = "var/lib/packages-remove"
 
 
-def test_every_list_is_staged_for_the_chroot(tmp_path):
+def test_each_list_rides_its_image_overlay(tmp_path):
+    # Each image's cleanup deletes the lists it applied, and the next image is
+    # built on the cleaned one: a list staged in an earlier image never reaches
+    # the packages a later one installs.
     profile = make_profile(
         tmp_path,
         {"Packages-Desktop": "firefox\n"},
-        {"Desktop-remove": "vim\n", "Root-remove": "biglinux-zsh-config\n"},
+        {
+            "Desktop-remove": "vim\n",
+            "Root-remove": "biglinux-zsh-config\n",
+            "Live-remove": "calamares-extra\n",
+            "Mhwd-remove": "nvidia-dkms\n",
+        },
     )
 
     run_removals(profile)
 
-    staged = profile / STAGING
-    assert (staged / "Desktop-remove").read_text(encoding="utf-8") == "vim\n"
-    assert (staged / "Root-remove").read_text(encoding="utf-8") == "biglinux-zsh-config\n"
+    assert (profile / "desktop-overlay" / STAGING / "Desktop-remove").read_text(encoding="utf-8") == "vim\n"
+    assert (profile / "live-overlay" / STAGING / "Live-remove").exists()
+    root = profile / "root-overlay" / STAGING
+    assert sorted(path.name for path in root.iterdir()) == ["Mhwd-remove", "Root-remove"]
 
 
 def test_a_list_without_a_package_file_is_staged_anyway(tmp_path):
@@ -184,7 +194,7 @@ def test_a_list_without_a_package_file_is_staged_anyway(tmp_path):
 
     run_removals(profile)
 
-    assert (profile / STAGING / "Desktop-remove").exists()
+    assert (profile / "desktop-overlay" / STAGING / "Desktop-remove").exists()
 
 
 #--- the post-install half ----------------------------------------------------
@@ -198,11 +208,12 @@ def cleanups_function():
     return body.group(1)
 
 
-def run_cleanups(tmp_path, installed, lists):
+def run_cleanups(tmp_path, installed, lists, provided=()):
     """Run the cleanup over a fake image root, with chroot and pacman stubbed.
 
-    The stub answers `pacman -Qi` from *installed* and appends every removal to
-    a log, which is what the assertions read.
+    The stub answers `pacman -Qq` from *installed* and, as pacman does,
+    `pacman -Qi` for those names and the *provided* ones too. Every removal is
+    appended to a log, which is what the assertions read.
     """
     image = tmp_path / "image"
     staged = image / "var/lib/packages-remove"
@@ -216,7 +227,8 @@ def run_cleanups(tmp_path, installed, lists):
             shift            # the image path
             shift            # pacman
             case "$1" in
-                -Qi) grep -qx "$2" "{tmp_path}/installed" ;;
+                -Qq) cat "{tmp_path}/installed" ;;
+                -Qi) grep -qx "$2" "{tmp_path}/installed" "{tmp_path}/provided" ;;
                 -Rdd) printf '%s\\n' "$3" >> "{log}" ;;
             esac
         }}
@@ -224,6 +236,7 @@ def run_cleanups(tmp_path, installed, lists):
         mkiso_build_iso_cleanups "{image}"
     """
     (tmp_path / "installed").write_text("\n".join(installed) + "\n", encoding="utf-8")
+    (tmp_path / "provided").write_text("".join(f"{name}\n" for name in provided), encoding="utf-8")
     log.touch()
     proc = subprocess.run(
         ["bash", "-c", script], check=False, capture_output=True, text=True,
@@ -267,8 +280,20 @@ def test_comments_and_modifiers_are_understood_in_the_chroot(tmp_path):
     assert removed == ["vim"]
 
 
+def test_a_provider_of_a_listed_name_stays(tmp_path):
+    # game-devices-udev provides nintendo-udev, which Root-remove lists.
+    removed, _image = run_cleanups(
+        tmp_path,
+        installed=["game-devices-udev"],
+        lists={"Root-remove": "nintendo-udev\n"},
+        provided=["nintendo-udev"],
+    )
+
+    assert removed == []
+
+
 def test_the_lists_do_not_reach_the_iso(tmp_path):
-    # They are build instructions staged in root-overlay; leaving them behind
+    # They are build instructions staged in an image overlay; leaving them behind
     # ships /var/lib/packages-remove on the installed system.
     _removed, image = run_cleanups(
         tmp_path, installed=["vim"], lists={"Desktop-remove": "vim\n"}
@@ -285,3 +310,21 @@ def test_the_cleanup_runs_on_the_installed_images_too(tmp_path):
     assert "make_image_root()" in source
     assert "make_image_desktop()" in source
     assert source.count('mkiso_build_iso_cleanups "${path}"') == 2
+
+
+def test_an_empty_localtime_placeholder_becomes_utc(tmp_path):
+    """Guards: regression: systemd warning that /etc/localtime is no link,
+    and systemd-firstboot asking for a zone on the console when it is gone.
+
+    The chroot leaves an empty file behind; a real zone link stays.
+    """
+    etc = tmp_path / "image/etc"
+    etc.mkdir(parents=True)
+    (etc / "localtime").touch()
+    _removed, image = run_cleanups(tmp_path, installed=[], lists={})
+    assert os.readlink(image / "etc/localtime") == "../usr/share/zoneinfo/UTC"
+
+    (etc / "localtime").unlink()
+    (etc / "localtime").symlink_to("../usr/share/zoneinfo/America/Sao_Paulo")
+    _removed, image = run_cleanups(tmp_path, installed=[], lists={})
+    assert os.readlink(image / "etc/localtime") == "../usr/share/zoneinfo/America/Sao_Paulo"
