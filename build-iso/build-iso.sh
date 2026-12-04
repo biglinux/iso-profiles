@@ -735,6 +735,13 @@ patch_manjaro_tools() {
     sed -i "s/iso_label=.*/iso_label=${VOL_ID}/" "$iso"
     assert_present "iso_label=${VOL_ID}" "$iso"
 
+    # The menu's memory test on UEFI: manjaro-tools copies only the BIOS
+    # binary, and the live image's memtest86+-efi carries the EFI one.
+    local boot=/usr/lib/manjaro-tools/util-iso-boot.sh
+    assert_present 'cp [$]1/boot/memtest86+/memtest.bin [$]2/memtest$' "$boot"
+    sed -i '/cp $1\/boot\/memtest86+\/memtest.bin $2\/memtest$/a\    if [[ -f $1/boot/memtest86+/memtest86x64.efi ]]; then cp $1/boot/memtest86+/memtest86x64.efi $2/memtest-efi; fi' "$boot"
+    assert_present 'memtest86x64.efi [$]2/memtest-efi' "$boot"
+
     # Live initrd: plymouth draws on the firmware framebuffer (simpledrm), and
     # the GPU drivers load from the root image. GRUB reads the initrd through
     # the firmware, slowly on USB sticks: kms and miso_kms add every DRM driver
