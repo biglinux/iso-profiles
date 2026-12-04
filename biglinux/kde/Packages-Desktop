@@ -142,6 +142,11 @@ rtkit
 ## Password keepers, AVR programmers and maker boards, in place of AUR udev packages
 # Hardware wallets need none: systemd's hardware wallet database covers them
 big-udev-rules
+
+## System recovery and sound, in place of Timeshift and JamesDSP
+big-recovery
+big-grub-config
+bigsound
 ## Printing
 >extra manjaro-printer
 

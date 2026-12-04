@@ -110,8 +110,6 @@ hdparm
   # boot
     grub-theme-biglinux
     plymouth-theme-biglinux
-    timeshift
-    grub-btrfs-timeshift
     grub-btrfs
     big-first-boot
 
@@ -225,7 +223,6 @@ sshfs  # remote filesystem browser
 ## Sound/Audio/Video
 # BigLinux
   # pipewire-jack-dropin  # REMOVER ?
-  biglinux-noise-reduction-pipewire
 alsa-firmware
 alsa-utils
 gst-libav
@@ -233,7 +230,6 @@ gst-plugins-bad
 gst-plugins-base
 gst-plugins-good
 gst-plugins-ugly
-jamesdsp
 libdvdcss
 gst-plugin-pipewire
 pipewire
