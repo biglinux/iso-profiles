@@ -601,9 +601,8 @@ mkiso_build_iso_cleanups() {
     # ignoring the dependency that pulled it in. Same as the previous
     # generator (talesam/build-iso), which is where this was lost.
     #
-    # A missing package is normal, not an error: each list is applied to every
-    # image, and a package removed from the rootfs is already gone in the
-    # desktopfs built on top of it.
+    # A missing package is normal, not an error: a list names packages a
+    # profile may or may not pull in.
     local remove_dir="$cpath/var/lib/packages-remove"
     if [[ -d "$remove_dir" ]]; then
         local remove_file package installed
@@ -739,7 +738,7 @@ patch_manjaro_tools() {
     # binary, and the live image's memtest86+-efi carries the EFI one.
     local boot=/usr/lib/manjaro-tools/util-iso-boot.sh
     assert_present 'cp [$]1/boot/memtest86+/memtest.bin [$]2/memtest$' "$boot"
-    sed -i '/cp $1\/boot\/memtest86+\/memtest.bin $2\/memtest$/a\    if [[ -f $1/boot/memtest86+/memtest86x64.efi ]]; then cp $1/boot/memtest86+/memtest86x64.efi $2/memtest-efi; fi' "$boot"
+    sed -i '/cp $1\/boot\/memtest86+\/memtest.bin $2\/memtest$/a\    cp $1/boot/memtest86+/memtest86x64.efi $2/memtest-efi' "$boot"
     assert_present 'memtest86x64.efi [$]2/memtest-efi' "$boot"
 
     # Live initrd: plymouth draws on the firmware framebuffer (simpledrm), and

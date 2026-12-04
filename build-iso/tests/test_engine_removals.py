@@ -293,7 +293,7 @@ def test_a_provider_of_a_listed_name_stays(tmp_path):
 
 
 def test_the_lists_do_not_reach_the_iso(tmp_path):
-    # They are build instructions staged in root-overlay; leaving them behind
+    # They are build instructions staged in an image overlay; leaving them behind
     # ships /var/lib/packages-remove on the installed system.
     _removed, image = run_cleanups(
         tmp_path, installed=["vim"], lists={"Desktop-remove": "vim\n"}
