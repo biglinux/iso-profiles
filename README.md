@@ -28,6 +28,9 @@ every graphical application it ships. The tests read the accessibility tree
 instead of comparing screenshots, so a new theme never needs new reference
 images. See [openqa/README.md](openqa/README.md).
 
+To test a change locally, start with [CONTRIBUTING.md](CONTRIBUTING.md): an
+application package is tried in a running VM, without building an ISO.
+
 ## Yes, you can build your own
 
 Let us get the intimidating part out of the way: **building a custom Linux
