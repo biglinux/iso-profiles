@@ -291,6 +291,7 @@ def test_a_provider_of_a_listed_name_stays(tmp_path):
 
     assert removed == []
 
+
 def test_the_lists_do_not_reach_the_iso(tmp_path):
     # They are build instructions staged in root-overlay; leaving them behind
     # ships /var/lib/packages-remove on the installed system.
