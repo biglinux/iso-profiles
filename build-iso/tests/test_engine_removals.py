@@ -161,21 +161,30 @@ def test_a_removal_without_a_target_is_skipped(tmp_path, missing):
 
 #--- the staging half ---------------------------------------------------------
 
-STAGING = "root-overlay/var/lib/packages-remove"
+STAGING = "var/lib/packages-remove"
 
 
-def test_every_list_is_staged_for_the_chroot(tmp_path):
+def test_each_list_rides_its_image_overlay(tmp_path):
+    # Each image's cleanup deletes the lists it applied, and the next image is
+    # built on the cleaned one: a list staged in an earlier image never reaches
+    # the packages a later one installs.
     profile = make_profile(
         tmp_path,
         {"Packages-Desktop": "firefox\n"},
-        {"Desktop-remove": "vim\n", "Root-remove": "biglinux-zsh-config\n"},
+        {
+            "Desktop-remove": "vim\n",
+            "Root-remove": "biglinux-zsh-config\n",
+            "Live-remove": "calamares-extra\n",
+            "Mhwd-remove": "nvidia-dkms\n",
+        },
     )
 
     run_removals(profile)
 
-    staged = profile / STAGING
-    assert (staged / "Desktop-remove").read_text(encoding="utf-8") == "vim\n"
-    assert (staged / "Root-remove").read_text(encoding="utf-8") == "biglinux-zsh-config\n"
+    assert (profile / "desktop-overlay" / STAGING / "Desktop-remove").read_text(encoding="utf-8") == "vim\n"
+    assert (profile / "live-overlay" / STAGING / "Live-remove").exists()
+    root = profile / "root-overlay" / STAGING
+    assert sorted(path.name for path in root.iterdir()) == ["Mhwd-remove", "Root-remove"]
 
 
 def test_a_list_without_a_package_file_is_staged_anyway(tmp_path):
@@ -185,7 +194,7 @@ def test_a_list_without_a_package_file_is_staged_anyway(tmp_path):
 
     run_removals(profile)
 
-    assert (profile / STAGING / "Desktop-remove").exists()
+    assert (profile / "desktop-overlay" / STAGING / "Desktop-remove").exists()
 
 
 #--- the post-install half ----------------------------------------------------

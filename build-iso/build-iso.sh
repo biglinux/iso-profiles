@@ -609,7 +609,10 @@ mkiso_build_iso_cleanups() {
         local remove_file package installed
         # By exact name: pacman -Qi also answers for a package that provides
         # the name, such as game-devices-udev for nintendo-udev, which must stay.
-        installed=$(chroot "$cpath" pacman -Qq)
+        if ! installed=$(chroot "$cpath" pacman -Qq); then
+            echo "[CLEANUP] could not list the installed packages"
+            return 1
+        fi
         for remove_file in "$remove_dir"/*-remove; do
             [[ -f "$remove_file" ]] || continue
             echo "[CLEANUP] applying $(basename "$remove_file")"
@@ -773,13 +776,14 @@ patch_manjaro_tools() {
 #      is the step that catches a package pulled in as a dependency, and the
 #      only reason `vim` ever leaves the image.
 #
-# The lists travel to step 2 inside root-overlay, the way the previous
-# generator (talesam/build-iso) carried them. Both halves were lost when the
-# build moved into this engine; only the first one is visible in a profile, so
+# The lists travel to step 2 inside the overlay of the image that installs
+# their packages, the way the previous generator (talesam/build-iso) carried
+# them: each image's cleanup applies what it finds and deletes it, and the next
+# image is built on top of the cleaned one. Both halves were lost when the build
+# moved into this engine; only the first one is visible in a profile, so
 # restoring it alone still shipped vim.
 apply_profile_removals() {
-    local remove_file target list
-    local staging="$PROFILE_PATH_EDITION/root-overlay/var/lib/packages-remove"
+    local remove_file target list overlay
 
     for remove_file in Root-remove Live-remove Mhwd-remove Desktop-remove; do
         list="$PROFILE_PATH_EDITION/$remove_file"
@@ -787,8 +791,13 @@ apply_profile_removals() {
 
         # Every list is staged, including one whose Packages-* file does not
         # exist: what it names may still be installed as a dependency.
+        case $remove_file in
+            Desktop-remove) overlay=desktop-overlay ;;
+            Live-remove) overlay=live-overlay ;;
+            *) overlay=root-overlay ;;
+        esac
         msg "Staging $remove_file for post-install removal"
-        install -Dm644 "$list" "$staging/$remove_file"
+        install -Dm644 "$list" "$PROFILE_PATH_EDITION/$overlay/var/lib/packages-remove/$remove_file"
 
         target="$PROFILE_PATH_EDITION/Packages-${remove_file%-remove}"
         if [[ ! -f "$target" ]]; then

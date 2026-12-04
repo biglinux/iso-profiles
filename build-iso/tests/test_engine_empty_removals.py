@@ -36,6 +36,7 @@ def test_empty_removals_preserve_packages(tmp_path, kind, shared, removals):
     assert not target.is_symlink()
     if shared:
         assert shared_target.read_text(encoding="utf-8") == packages
-    staged = profile / "root-overlay/var/lib/packages-remove" / f"{kind}-remove"
+    overlay = {"Desktop": "desktop-overlay", "Live": "live-overlay"}.get(kind, "root-overlay")
+    staged = profile / overlay / "var/lib/packages-remove" / f"{kind}-remove"
     assert staged.read_text(encoding="utf-8") == removals
     assert not target.with_name(target.name + ".new").exists()
