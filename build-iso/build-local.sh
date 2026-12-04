@@ -102,7 +102,11 @@ copyParent=$(cd "$profilesRoot/.." && pwd)
 tmpDir=$(mktemp -d "$copyParent/.build-iso-local.XXXXXX")
 # The engine stages files into the copy as root, which this user cannot delete:
 # the container's root removes what is left, an interrupted build included.
+container=build-iso-local-$$
 remove_copy() {
+    # An interrupted client can leave the build running: it goes first. After a
+    # normal end there is no such container, which rm reports as a failure.
+    "$engine" rm -f "$container" &>/dev/null || true
     rm -rf "$tmpDir" 2>/dev/null && return
     "$engine" run --rm --user 0:0 -v "$tmpDir:/copy" "$image" rm -rf /copy/iso-profiles
     rm -rf "$tmpDir"
@@ -129,7 +133,7 @@ echo "==> The first build downloads a lot; expect 1-2 hours in total."
 #
 # --cpu-shares 2 is cgroup cpu.weight 1: the build keeps every idle core and
 # yields them to whatever the person is using.
-"$engine" run --rm --privileged --user 0:0 --cpu-shares 2 \
+"$engine" run --rm --name "$container" --privileged --user 0:0 --cpu-shares 2 \
     --mount type=volume,destination=/var/lib/manjaro-tools/buildiso \
     --mount type=volume,destination=/var/cache/manjaro-tools/iso \
     -v "$tmpDir/iso-profiles:/build/iso-profiles" \
