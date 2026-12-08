@@ -16,6 +16,5 @@ adafruit-boards-udev
 bitbox-udev
 gnome-keyring
 timeshift
-grub-btrfs-timeshift
 jamesdsp
 biglinux-noise-reduction-pipewire
