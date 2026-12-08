@@ -88,14 +88,17 @@ wait_for() {
 
 wait_for 300 agent '{"execute":"guest-ping"}' >/dev/null 2>&1 || fail "no guest agent in $domain after 300 s"
 status=0
-guest 'grep -q "misobasedir=" /proc/cmdline' || status=$?
+boot=$(guest 'grep -q "misobasedir=" /proc/cmdline && cat /proc/sys/kernel/random/boot_id') || status=$?
 ((status != 125)) || exit 1
 ((status == 0)) || fail "$domain did not boot from live media; nothing was changed"
+[[ $boot =~ ^[0-9a-f-]{36}$ ]] || fail "$domain gave no boot id"
 wait_for 300 guest 'ip -4 route show default | grep -q .' >/dev/null || fail "$domain has no network after 300 s"
 
 printf -v packages ' %q' "$@"
-# Each guest step logs to its own file and removes it on exit.
-step="log=\$(mktemp) || exit 1; trap 'rm -f \"\$log\"' EXIT;"
+# Each guest step runs only in the boot checked above, since the guest can
+# restart into its disk while this waits, and logs to its own file.
+step="[ \"\$(cat /proc/sys/kernel/random/boot_id)\" = $boot ] || { echo 'the guest restarted after the live media check' >&2; exit 1; };"
+step+=" log=\$(mktemp) || exit 1; trap 'rm -f \"\$log\"' EXIT;"
 guest "$step { pacman-key --init && pacman-key --populate; } >\"\$log\" 2>&1 || { cat \"\$log\"; exit 1; }"
 echo "before:"
 guest "for p in$packages; do pacman -Q -- \"\$p\" 2>/dev/null || echo \"\$p not installed\"; done"
