@@ -112,7 +112,6 @@ hdparm
   # boot
     grub-theme-biglinux
     timeshift
-    grub-btrfs-timeshift
     grub-btrfs
     big-first-boot
 
