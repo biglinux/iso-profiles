@@ -116,14 +116,17 @@ sub assert_display_manager {
       'The installed system booted, its account authenticates and Plasma Login is running';
 }
 
-# The BigLinux login theme logs its marker once the login form is built and
-# takes keys. The greeter process alone is no sign of that: the theme's wrapper
-# runs before anything is drawn, and a password typed then is lost.
+# The BigLinux login theme logs its marker once the login form is built. The
+# greeter process alone is no sign of that: the theme's wrapper runs before
+# anything is drawn. The marker still comes before the greeter has the
+# keyboard: keys sent in the next three seconds reach the text console or are
+# lost, and nothing the test can poll marks that moment, hence the fixed wait.
 sub assert_greeter {
     my $exit_code = atspi->run_command_until(
         'test -n "$(journalctl -b -o cat --no-pager -g "biglinux-login-theme: loaded" 2>/dev/null)"', 60);
     die 'The installed system did not show its login greeter'
       unless defined $exit_code && $exit_code == 0;
+    sleep 5;
     record_info 'Installed greeter', 'The Plasma Login greeter drew its login form';
 }
 

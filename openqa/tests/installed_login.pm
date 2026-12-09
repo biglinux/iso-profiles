@@ -9,10 +9,10 @@ sub test_flags {
 }
 
 sub run {
-    # The greeter is ready when its process is up, which the serial console can
-    # answer without knowing what the theme looks like. The screenshot is kept
-    # only as evidence in the job, never as the condition: the greeter's look
-    # and language are free to change between builds.
+    # The greeter is ready when the theme's journal marker says so, which the
+    # serial console can answer without knowing what the theme looks like. The
+    # screenshot is kept only as evidence in the job, never as the condition:
+    # the greeter's look and language are free to change between builds.
     installed_system->assert_greeter;
     save_screenshot;
 
