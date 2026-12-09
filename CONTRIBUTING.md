@@ -51,7 +51,9 @@ openqa/production/run-plan.sh --plan uefi --iso "$PWD/$iso" --results "$results"
 - `--timeout` defaults to 7200 seconds, under the 150 minutes CI allows the
   `bios` and `uefi` plans. `--image` picks another container image than
   `openqa/openqa-image.txt`.
-- The results directory needs 48 GiB free for the default 40 GiB guest disk.
+- isotovideo refuses to start when the guest disk would leave less than both
+  50 GiB and a fifth of the results filesystem free, so 90 GiB free always
+  suffices for the default 40 GiB disk.
 - The exit status is the verdict: 0 when every module ended ok or softfail.
   A passing `uefi` run says nothing about the BIOS plan or the application
   shards.

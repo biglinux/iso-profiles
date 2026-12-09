@@ -59,9 +59,10 @@ openqa/production/run-plan.sh \
 
 A UEFI plan also needs `--uefi-code` and `--uefi-vars` (OVMF without Secure
 Boot). The host needs Docker and a usable `/dev/kvm`, and the run fails if QEMU
-did not use KVM. The results directory needs room for the guest disk, HDDSIZEGB
-plus a fifth, so 48 GiB for the default 40. `run-plan.sh --list` prints the
-plans CI turns into its job matrix.
+did not use KVM. isotovideo refuses to start when the guest disk (HDDSIZEGB)
+would leave less than both 50 GiB and a fifth of the results filesystem free,
+so 90 GiB free always suffices for the default 40. `run-plan.sh --list` prints
+the plans CI turns into its job matrix.
 
 The password is read from a file mounted read-only into the container. It is
 never a job variable, because `isotovideo` writes `vars.json` unredacted and
