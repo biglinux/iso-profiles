@@ -223,3 +223,69 @@ def test_sourcing_the_engine_runs_no_build():
     )
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip() == "sourced"
+
+
+@pytest.mark.parametrize("files,accepted", [
+    (["pamac-12.1.0-176-x86_64.pkg.tar.zst"], True),
+    (["pamac-12.1.0-176-x86_64.pkg.tar"], True),
+    (["pamac-12.1.0-176-x86_64.pkg.tar.zst.sig"], False),
+    ([], False),
+])
+def test_a_local_repository_needs_a_package(profiles, tmp_path, files, accepted):
+    local = tmp_path / "local"
+    local.mkdir()
+    for name in files:
+        (local / name).write_bytes(b"x")
+    code, _, stderr = run_stages(profiles, args=("kde",), LOCAL_REPO=str(local))
+    assert (code == 0) == accepted, stderr
+
+
+def test_a_relative_local_repository_is_refused(profiles):
+    code, _, stderr = run_stages(profiles, args=("kde",), LOCAL_REPO="local")
+    assert code != 0
+    assert "LOCAL_REPO" in stderr
+
+
+def test_local_database_is_built_over_copies(tmp_path):
+    # A stub repo-add records its arguments: the database is built over renamed
+    # copies, never in LOCAL_REPO, and repo-add is told to keep the newer build.
+    local = tmp_path / "local"
+    local.mkdir()
+    for name in ("pamac-1.10-1-x86_64.pkg.tar.zst", "pamac-1.9-1-x86_64.pkg.tar.zst",
+                 "pamac-1.10-1-x86_64.pkg.tar.zst.sig"):
+        (local / name).write_bytes(name.encode())
+    stage = tmp_path / "stage"
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "repo-add"
+    stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$REPO_ADD_ARGS"\n', encoding="utf-8")
+    stub.chmod(0o755)
+    script = (f'source "{ENGINE}"\nLOCAL_REPO="{local}"\nLOCAL_REPO_STAGE="{stage}"\n'
+              "stage_local_repo\n")
+    proc = subprocess.run(["bash", "-c", script], check=False, capture_output=True, text=True,
+                          env={"PATH": f"{bin_dir}:/usr/bin:/bin", "REPO_ADD_ARGS": str(tmp_path / "args")})
+    assert proc.returncode == 0, proc.stderr
+    arguments = (tmp_path / "args").read_text(encoding="utf-8").splitlines()
+    assert "--prevent-downgrade" in arguments
+    assert arguments[arguments.index("--prevent-downgrade") + 1] == f"{stage}/biglinux-local.db.tar.gz"
+    assert sorted(path.name for path in stage.iterdir()) == [
+        "local-pamac-1.10-1-x86_64.pkg.tar.zst",
+        "local-pamac-1.9-1-x86_64.pkg.tar.zst",
+    ]
+    assert sorted(path.name for path in local.iterdir()) == [
+        "pamac-1.10-1-x86_64.pkg.tar.zst",
+        "pamac-1.10-1-x86_64.pkg.tar.zst.sig",
+        "pamac-1.9-1-x86_64.pkg.tar.zst",
+    ]
+
+
+def test_a_dangling_package_link_is_refused(profiles, tmp_path):
+    # build-local.sh mounts only the directory: a link out of it dangles there,
+    # and skipping it would ship the published build under a LOCAL name.
+    local = tmp_path / "local"
+    local.mkdir()
+    (local / "kept-1-1-x86_64.pkg.tar.zst").write_bytes(b"x")
+    (local / "gone-1-1-x86_64.pkg.tar.zst").symlink_to(tmp_path / "missing.pkg.tar.zst")
+    code, _, stderr = run_stages(profiles, args=("kde",), LOCAL_REPO=str(local))
+    assert code != 0
+    assert "gone-1-1" in stderr

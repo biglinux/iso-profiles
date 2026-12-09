@@ -80,12 +80,19 @@ repo_section() {
 
 BIGLINUX_DEFAULT_HOST="packages.biglinux.com.br"
 
-# [biglinux-priority] holds the BigLinux builds of packages Manjaro also has. pacman
-# takes a package from the first section that has it, so this section has to sit
-# above Manjaro's [core]; appended after it, it would never win.
-priority_section_first() {
+# [biglinux-priority] holds the BigLinux builds of packages Manjaro also has, and
+# [biglinux-local] the packages built on this machine. pacman takes a package from
+# the first section that has it, so both sit above Manjaro's [core], local first;
+# appended after it, they would never win.
+sections_above_core() {
     local config_file="$1" section
     section="$(mktemp)"
+    # Optional: makepkg signs nothing unless asked. Every published repository
+    # keeps PackageRequired.
+    if [[ -n "${LOCAL_REPO:-}" ]]; then
+        printf '[biglinux-local]\nSigLevel = Optional\nServer = file://%s\n\n' \
+            "$LOCAL_REPO_STAGE" >>"$section"
+    fi
     repo_section "$section" biglinux-priority "$BIGLINUX_REPO_HOST"
     if grep -q '^\[core\]' "$config_file"; then
         awk -v block="$section" '
@@ -141,6 +148,9 @@ read_inputs() {
     # build and in the installed system. Testing alone, without community-stable
     # or community-extra -- community-keyring is published in testing for this.
     COMMUNITY_TESTING="${COMMUNITY_TESTING:-false}"
+    # A directory of packages built on this machine, put above every repository.
+    # The ISO name carries _LOCAL: what it holds was never published.
+    LOCAL_REPO="${LOCAL_REPO:-}"
     RELEASE_TAG="${RELEASE_TAG:-$(date +%Y-%m-%d)}"
     WORK_PATH="${WORK_PATH:-$PROFILES_ROOT/output}"
 
@@ -247,6 +257,11 @@ validate_inputs() {
     esac
     [[ "$SECUREBOOT" == "false" || "$KERNEL" == big* ]] \
         || die "SECUREBOOT needs a Big kernel: the signed GRUB starts no other"
+    if [[ -n "$LOCAL_REPO" ]]; then
+        [[ "$LOCAL_REPO" == /* && -d "$LOCAL_REPO" ]] \
+            || die "LOCAL_REPO must be an absolute directory: $LOCAL_REPO"
+        local_packages >/dev/null
+    fi
     # A bigcommunity build already has the whole community set; its testing is
     # BIGCOMMUNITY_BRANCH=testing, and a second [community-testing] would be a
     # database pacman refuses to register.
@@ -442,6 +457,45 @@ EOF
 
 #--- build repositories -------------------------------------------------------
 
+# The package files in LOCAL_REPO, one per line; their signatures are not packages.
+# A symlink to a file outside it dangles in the container, which mounts only it.
+local_packages() {
+    local file found=false
+    for file in "$LOCAL_REPO"/*.pkg.tar*; do
+        [[ "$file" != *.sig ]] || continue
+        if [[ -L "$file" && ! -e "$file" ]]; then
+            die "LOCAL_REPO links to a package outside it: $file"
+        fi
+        [[ -f "$file" ]] || continue
+        printf '%s\n' "$file"
+        found=true
+    done
+    [[ "$found" == true ]] || die "LOCAL_REPO holds no package: $LOCAL_REPO"
+}
+
+# Where the build reads LOCAL_REPO from: a path a file:// URL needs no escaping for.
+LOCAL_REPO_STAGE=/var/cache/biglinux-local
+
+# A fresh database over copies, so LOCAL_REPO is never written to. The copies are
+# renamed: a published package with the same file name, already in pacman's cache,
+# would otherwise be taken for this one and fail its checksum.
+stage_local_repo() {
+    local file listing
+    local -a packages
+    listing=$(local_packages)
+    mapfile -t packages <<<"$listing"
+    rm -rf "$LOCAL_REPO_STAGE"
+    mkdir -p "$LOCAL_REPO_STAGE"
+    for file in "${packages[@]}"; do
+        # Readable by pacman's unprivileged download user, whatever umask built it.
+        install -m 0644 -- "$file" "$LOCAL_REPO_STAGE/local-${file##*/}"
+    done
+    # Two builds of one package in the directory: the newer one wins, whichever
+    # name sorts first.
+    repo-add -q --prevent-downgrade "$LOCAL_REPO_STAGE/biglinux-local.db.tar.gz" \
+        "$LOCAL_REPO_STAGE"/local-*
+}
+
 # Also written into the profile's own pacman.conf, so the order lives here only.
 append_community_repos() {
     local config_file="$1"
@@ -489,7 +543,7 @@ append_build_repos() {
     # so it wins; until it was here, biglinux got it from the profile's
     # user-repos.conf instead -- see configure_build_repos for why that had to
     # stop.
-    priority_section_first "$config_file"
+    sections_above_core "$config_file"
     if [[ "$DISTRONAME" == "bigcommunity" ]]; then
         append_community_repos "$config_file"
     elif [[ "${COMMUNITY_TESTING:-false}" == "true" ]]; then
@@ -501,6 +555,9 @@ append_build_repos() {
 configure_build_repos() {
     msg "Adding $DISTRONAME repositories to the build pacman configuration"
     local conf
+    if [[ -n "$LOCAL_REPO" ]]; then
+        stage_local_repo
+    fi
     for conf in /usr/share/manjaro-tools/pacman-default.conf \
         /usr/share/manjaro-tools/pacman-multilib.conf; do
         append_build_repos "$conf"
@@ -1074,6 +1131,9 @@ collect_output() {
         # branch name cannot silently produce a nameless tier.
         *) die "no ISO tier for $MANJARO_BRANCH/$REQUESTED_BRANCH" ;;
     esac
+    if [[ -n "${LOCAL_REPO:-}" ]]; then
+        tier="_LOCAL${tier}"
+    fi
 
     iso_path=$(find /var/cache/manjaro-tools/iso -type f -name '*.iso' | head -n1)
     pkgs_path=$(find /var/cache/manjaro-tools/iso -type f -name '*-pkgs.txt' | head -n1)

@@ -92,6 +92,24 @@ def test_the_development_repository_outranks_everything(tmp_path):
     assert listed[0] == "bigiborg-pr9"
 
 
+def test_local_packages_go_above_priority_and_core(tmp_path):
+    # pacman takes a package from the first section that has it: below
+    # [biglinux-priority] the local build of a package priority also has lost.
+    config = tmp_path / "pacman.conf"
+    config.write_text("[options]\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n", encoding="utf-8")
+    script = f'source "{ENGINE}"\nappend_build_repos "{config}"\n'
+    subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True,
+                   env={"PATH": "/usr/bin:/bin", "DISTRONAME": "biglinux", "BIGLINUX_BRANCH": "stable",
+                        "BIGCOMMUNITY_BRANCH": "stable", "BIGLINUX_REPO_HOST": "packages.biglinux.com.br",
+                        "COMMUNITY_REPO_HOST": "repo.communitybig.org", "LOCAL_REPO": "/build/local-repo"})
+    written = config.read_text(encoding="utf-8")
+    listed = [line.strip("[]") for line in written.splitlines() if line.startswith("[")]
+    assert listed[:4] == ["options", "biglinux-local", "biglinux-priority", "core"]
+    # makepkg signs nothing, so only this section trusts unsigned packages.
+    assert "[biglinux-local]\nSigLevel = Optional\nServer = file:///var/cache/biglinux-local\n" in written
+    assert written.count("SigLevel = Optional") == 1
+
+
 def test_no_repository_is_declared_twice(tmp_path):
     # The defect this file exists for: a name appearing in two sections is a
     # database pacman declines to register, and the build carries on without it.
