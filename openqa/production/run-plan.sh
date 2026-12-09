@@ -31,8 +31,9 @@ Usage: run-plan.sh --plan NAME --iso PATH --results DIR [options]
   --timeout SECONDS   hard limit for the whole plan (default: 7200)
   --list              print the gate's plans for a CI matrix and exit
 
-The results directory needs room for the guest disk: HDDSIZEGB plus a fifth,
-so 48 GiB free for the default 40. isotovideo refuses to start otherwise.
+isotovideo refuses to start when the guest disk (HDDSIZEGB) would leave less
+than both 50 GiB and a fifth of the results filesystem free, so 90 GiB free
+always suffices for the default 40.
 EOF
 }
 
