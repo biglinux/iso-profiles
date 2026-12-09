@@ -260,6 +260,10 @@ validate_inputs() {
     if [[ -n "$LOCAL_REPO" ]]; then
         [[ "$LOCAL_REPO" == /* && -d "$LOCAL_REPO" ]] \
             || die "LOCAL_REPO must be an absolute directory: $LOCAL_REPO"
+        # stage_local_repo empties the stage first.
+        case "$(realpath -- "$LOCAL_REPO")/" in
+            "$LOCAL_REPO_STAGE"/*) die "LOCAL_REPO must not lie in $LOCAL_REPO_STAGE: $LOCAL_REPO" ;;
+        esac
         local_packages >/dev/null
     fi
     # A bigcommunity build already has the whole community set; its testing is

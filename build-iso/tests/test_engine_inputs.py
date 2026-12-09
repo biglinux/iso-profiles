@@ -246,16 +246,16 @@ def test_a_relative_local_repository_is_refused(profiles):
     assert "LOCAL_REPO" in stderr
 
 
-def test_local_database_is_built_over_copies(tmp_path):
+def test_local_database_is_built_over_copies(exec_tmp_path):
     # A stub repo-add records its arguments: the database is built over renamed
     # copies, never in LOCAL_REPO, and repo-add is told to keep the newer build.
-    local = tmp_path / "local"
+    local = exec_tmp_path / "local"
     local.mkdir()
     for name in ("pamac-1.10-1-x86_64.pkg.tar.zst", "pamac-1.9-1-x86_64.pkg.tar.zst",
                  "pamac-1.10-1-x86_64.pkg.tar.zst.sig"):
         (local / name).write_bytes(name.encode())
-    stage = tmp_path / "stage"
-    bin_dir = tmp_path / "bin"
+    stage = exec_tmp_path / "stage"
+    bin_dir = exec_tmp_path / "bin"
     bin_dir.mkdir()
     stub = bin_dir / "repo-add"
     stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$REPO_ADD_ARGS"\n', encoding="utf-8")
@@ -263,9 +263,9 @@ def test_local_database_is_built_over_copies(tmp_path):
     script = (f'source "{ENGINE}"\nLOCAL_REPO="{local}"\nLOCAL_REPO_STAGE="{stage}"\n'
               "stage_local_repo\n")
     proc = subprocess.run(["bash", "-c", script], check=False, capture_output=True, text=True,
-                          env={"PATH": f"{bin_dir}:/usr/bin:/bin", "REPO_ADD_ARGS": str(tmp_path / "args")})
+                          env={"PATH": f"{bin_dir}:/usr/bin:/bin", "REPO_ADD_ARGS": str(exec_tmp_path / "args")})
     assert proc.returncode == 0, proc.stderr
-    arguments = (tmp_path / "args").read_text(encoding="utf-8").splitlines()
+    arguments = (exec_tmp_path / "args").read_text(encoding="utf-8").splitlines()
     assert "--prevent-downgrade" in arguments
     assert arguments[arguments.index("--prevent-downgrade") + 1] == f"{stage}/biglinux-local.db.tar.gz"
     assert sorted(path.name for path in stage.iterdir()) == [
@@ -289,3 +289,18 @@ def test_a_dangling_package_link_is_refused(profiles, tmp_path):
     code, _, stderr = run_stages(profiles, args=("kde",), LOCAL_REPO=str(local))
     assert code != 0
     assert "gone-1-1" in stderr
+
+
+def test_a_local_repository_inside_the_stage_is_refused(profiles, tmp_path):
+    # The stage is emptied before the copy: the packages would go with it.
+    stage = tmp_path / "stage"
+    local = stage / "packages"
+    local.mkdir(parents=True)
+    (local / "pamac-1-1-x86_64.pkg.tar.zst").write_bytes(b"x")
+    script = (f'source "{ENGINE}"\nLOCAL_REPO_STAGE="{stage}"\n'
+              'read_inputs kde\nvalidate_inputs\n')
+    proc = subprocess.run(["fakeroot", "bash", "-c", script], check=False, capture_output=True, text=True,
+                          env={"PATH": "/usr/bin:/bin", "HOME": str(profiles), "PROFILES_ROOT": str(profiles),
+                               "LOCAL_REPO": str(local)})
+    assert proc.returncode != 0
+    assert "must not lie in" in proc.stderr
