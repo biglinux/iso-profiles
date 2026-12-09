@@ -9,10 +9,11 @@ sub test_flags {
 }
 
 sub run {
-    # The greeter is ready when its process is up, which the serial console can
-    # answer without knowing what the theme looks like. The screenshot is kept
-    # only as evidence in the job, never as the condition: the greeter's look
-    # and language are free to change between builds.
+    # assert_greeter waits for the theme's journal marker, which comes before
+    # the greeter has the keyboard, and then for the keyboard; the serial
+    # console answers without knowing what the theme looks like. The
+    # screenshot is kept only as evidence in the job, never as the condition:
+    # the greeter's look and language are free to change between builds.
     installed_system->assert_greeter;
     save_screenshot;
 
