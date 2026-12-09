@@ -533,11 +533,6 @@ append_installed_repos() {
 # the package, so this order is why testing wins and stable still answers.
 append_build_repos() {
     local config_file="$1"
-    # Set only by development pipelines. First, so it outranks everything below.
-    if [[ -n "${UNSTABLE_REPO_MIRROR:-}" ]]; then
-        server_section "$config_file" "bigiborg-${UNSTABLE_REPO_NAME:-}" \
-            "https://$UNSTABLE_REPO_MIRROR/\$arch"
-    fi
     # The BigLinux builds of packages Manjaro also has (it replaced the old
     # update-stable). Both distributions build with it, above Manjaro's [core]
     # so it wins; until it was here, biglinux got it from the profile's

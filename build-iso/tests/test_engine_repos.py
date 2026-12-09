@@ -87,11 +87,6 @@ def test_bigcommunity_keeps_its_own_repositories_between_the_two(tmp_path):
     ]
 
 
-def test_the_development_repository_outranks_everything(tmp_path):
-    listed, _ = sections(tmp_path, UNSTABLE_REPO_MIRROR="repo.example.org/x", UNSTABLE_REPO_NAME="pr9")
-    assert listed[0] == "bigiborg-pr9"
-
-
 def test_local_packages_go_above_priority_and_core(tmp_path):
     # pacman takes a package from the first section that has it: below
     # [biglinux-priority] the local build of a package priority also has lost.
