@@ -13,6 +13,8 @@ from conftest import SCRIPTS
 # whatever directory was bind-mounted to /build/output.
 FAKE_ENGINE = """#!/usr/bin/env bash
 set -euo pipefail
+# The exit trap's `rm -f` of a build container that has already ended.
+[ "$1" = rm ] && exit 1
 printf '%s\\n' "$@" > "$RECORD_FILE"
 for argument in "$@"; do
     case "$argument" in

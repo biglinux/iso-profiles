@@ -112,7 +112,6 @@ hdparm
   # boot
     grub-theme-biglinux
     timeshift
-    grub-btrfs-timeshift
     grub-btrfs
     big-first-boot
 
@@ -175,6 +174,7 @@ wl-mirror
 ## Virtual Machines
 open-vm-tools
 qemu-guest-agent
+spice-vdagent
 ## Imported from live
 virtualbox-guest-utils
 
@@ -196,7 +196,7 @@ modemmanager
 openresolv
 openssh
 usb_modeswitch
-manjaro-settings-samba
+biglinux-settings-samba
 libdnet
 ufw
 

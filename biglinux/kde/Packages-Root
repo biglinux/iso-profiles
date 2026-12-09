@@ -110,8 +110,6 @@ hdparm
   # boot
     grub-theme-biglinux
     plymouth-theme-biglinux
-    timeshift
-    grub-btrfs-timeshift
     grub-btrfs
     big-first-boot
 
@@ -175,6 +173,7 @@ wl-mirror
 ## Virtual Machines
 open-vm-tools
 qemu-guest-agent
+spice-vdagent
 ## Imported from live
 virtualbox-guest-utils
 
@@ -196,7 +195,7 @@ modemmanager
 openresolv
 openssh
 usb_modeswitch
-manjaro-settings-samba
+biglinux-settings-samba
 libdnet
 ufw
 
@@ -224,7 +223,6 @@ sshfs  # remote filesystem browser
 ## Sound/Audio/Video
 # BigLinux
   # pipewire-jack-dropin  # REMOVER ?
-  biglinux-noise-reduction-pipewire
 alsa-firmware
 alsa-utils
 gst-libav
@@ -232,7 +230,6 @@ gst-plugins-bad
 gst-plugins-base
 gst-plugins-good
 gst-plugins-ugly
-jamesdsp
 libdvdcss
 gst-plugin-pipewire
 pipewire
@@ -263,7 +260,6 @@ ttf-lato
 
 ## Package management
 # BigLinux
-  big-store
   biglinux-keyring
   biglinux-updates-tweaks
   pamac-updates-menu
@@ -376,7 +372,6 @@ libappindicator
 xdg-user-dirs
 xdg-desktop-portal-kde
 appimagelauncher
-gnome-keyring
 appmenu-gtk-module
 xdg-utils
 libmspack
@@ -384,27 +379,14 @@ ifuse
 smartmontools
 
 #udev
-usbasp-udev
-trezor-udev
 numworks-udev
 apple-superdrive-udev
 nx-udev
 xr-hardware
-keepkey-udev
-bitbox-udev
-adafruit-boards-udev
-allow-input-accelerometer-udev
-avrisp-udev
-btchip-udev
-crazyflie-udev
-crazyradio-udev
 duckypad-udev
-mooltipass-udev
-nintendo-udev
 onlykey-udev
 openrgb
 signal-hound-udev
-usbtinyisp-udev
 usb-dirty-pages-udev
 game-devices-udev
 mtools
@@ -421,3 +403,10 @@ automake
 autoconf
 libtool
 
+## System recovery and sound, in place of Timeshift and JamesDSP
+# Here and not in Desktop-add: XivaStudio copies KDE's desktop list, and
+# bigsound conflicts with the noise reduction packages it keeps. big-recovery
+# comes with big-grub-config.
+big-recovery
+big-grub-config
+bigsound

@@ -1,0 +1,7 @@
+## System recovery and sound, in place of Timeshift and JamesDSP
+# Here and not in Desktop-add: XivaStudio copies KDE's desktop list, and
+# bigsound conflicts with the noise reduction packages it keeps. big-recovery
+# comes with big-grub-config.
+big-recovery
+big-grub-config
+bigsound

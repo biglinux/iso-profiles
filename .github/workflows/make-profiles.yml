@@ -30,16 +30,25 @@ env:
   # special-commands.sh appends the generated kde Packages-Desktop to its own.
   editions: kde xivastudio
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       # Tmate ##
       - name: Setup TMATE Session
-        uses: mxschmitt/action-tmate@v3
+        uses: mxschmitt/action-tmate@35b54afac29c97fb54faba5b513f8fbd1882f113 # v3
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.debug_enabled }}
+        # The job holds a token that can push: only the dispatcher's own SSH keys
+        # open the session, never its link alone.
+        with:
+          limit-access-to-actor: true
 
       - name: Clone ManjaroIsoProfile
         shell: bash
@@ -113,6 +122,17 @@ jobs:
               if [ -e "$src/Root-remove" ]; then
                   grep -vF -f "$src/Root-remove" "$commonBase/Packages-Root" > "$out/Packages-Root"
               fi
+              # The lists also travel with the edition: build-iso.sh removes
+              # what they name again after the install, which is the only
+              # step that catches a package pulled in as a dependency.
+              for remove in "$src"/*-remove; do
+                  if [ -e "$remove" ]; then
+                      cp "$remove" "$out/"
+                  fi
+              done
+              if [ -e "$src/Root-add" ]; then
+                  cat "$src/Root-add" >> "$out/Packages-Root"
+              fi
               if [ -e "$src/Live-add" ]; then
                   cat "$src/Live-add" >> "$out/Packages-Live"
               fi
@@ -147,7 +167,7 @@ jobs:
           git commit -m "new profile"
 
       - name: Push changes
-        uses: ad-m/github-push-action@v1
+        uses: ad-m/github-push-action@881a6320fdb16eb5318c5054f31c218aec2b324c # v1
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           branch: ${{ github.ref }}

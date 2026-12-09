@@ -135,3 +135,10 @@ resources
 ## Flatpak support
 libpamac-flatpak-plugin
 flatpak-kcm  # ou flatseal
+
+# Real-time scheduling for PipeWire's audio threads, through D-Bus activation
+rtkit
+
+## Password keepers, AVR programmers and maker boards, in place of AUR udev packages
+# Hardware wallets need none: systemd's hardware wallet database covers them
+big-udev-rules
