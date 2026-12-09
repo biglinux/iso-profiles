@@ -19,6 +19,8 @@
 #   -t            add [community-testing] above the BigLinux repositories (biglinux)
 #   -d <driver>   video driver: big (default, mesa-big) | manjaro (Manjaro's mesa)
 #   -s            boot through the signed Secure Boot loader (a Big kernel only)
+#   -l <dir>      packages built here (makepkg's output in DIR) above every
+#                 repository; the ISO name carries _LOCAL, a test build only
 #   -o <dir>      output directory (default: ./output)
 #   -i <image>    container image (default depends on the distribution)
 #
@@ -38,8 +40,8 @@ usage() {
 }
 
 manjaroBranch=stable biglinuxBranch=stable communityBranch=stable communityTesting=false mesa=big secureboot=false
-outputDir="$PWD/output" image=""
-while getopts 'm:b:c:td:so:i:h' opt; do
+outputDir="$PWD/output" image="" localRepo="" localRequested=false
+while getopts 'm:b:c:td:sl:o:i:h' opt; do
     case "$opt" in
         m) manjaroBranch=$OPTARG ;;
         b) biglinuxBranch=$OPTARG ;;
@@ -47,6 +49,7 @@ while getopts 'm:b:c:td:so:i:h' opt; do
         t) communityTesting=true ;;
         d) mesa=$OPTARG ;;
         s) secureboot=true ;;
+        l) localRepo=$OPTARG localRequested=true ;;
         o) outputDir=$OPTARG ;;
         i) image=$OPTARG ;;
         h) usage ;;
@@ -86,6 +89,22 @@ fi
 
 mkdir -p "$outputDir"
 outputDir=$(cd "$outputDir" && pwd)
+
+# The engine reads the directory and writes nothing to it.
+localArguments=()
+if [[ "$localRequested" == true ]]; then
+    [[ -d "$localRepo" ]] || die "no such directory: '$localRepo'"
+    localRepo=$(cd "$localRepo" && pwd)
+    found=false
+    for file in "$localRepo"/*.pkg.tar*; do
+        if [[ -f "$file" && "$file" != *.sig ]]; then
+            found=true
+            break
+        fi
+    done
+    [[ "$found" == true ]] || die "no package in $localRepo"
+    localArguments=(-v "$localRepo:/build/local-repo:ro" -e LOCAL_REPO=/build/local-repo)
+fi
 
 # Work on a copy: the engine edits the profile files in place.
 #
@@ -138,6 +157,7 @@ echo "==> The first build downloads a lot; expect 1-2 hours in total."
     --mount type=volume,destination=/var/cache/manjaro-tools/iso \
     -v "$tmpDir/iso-profiles:/build/iso-profiles" \
     -v "$outputDir:/build/output" \
+    "${localArguments[@]}" \
     -e EDITION="$edition" \
     -e KERNEL="$kernel" \
     -e MANJARO_BRANCH="$manjaroBranch" \

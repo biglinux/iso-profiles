@@ -6,6 +6,8 @@
 import os
 import subprocess
 
+import pytest
+
 from conftest import SCRIPTS
 
 # A stand-in for podman: records its arguments and the files of the profiles
@@ -201,3 +203,43 @@ def test_the_copy_leaves_out_built_isos(exec_tmp_path):
     copied = (exec_tmp_path / "podman-args.files").read_text(encoding="utf-8").splitlines()
     assert "./biglinux/kde/profile.conf" in copied
     assert not [path for path in copied if path.startswith("./output/")]
+
+
+def test_local_packages_reach_the_engine_read_only(exec_tmp_path):
+    checkout = _make_checkout(exec_tmp_path)
+    bin_dir, record_file = _fake_podman(exec_tmp_path)
+    local = exec_tmp_path / "packages"
+    local.mkdir()
+    (local / "pamac-12.1.0-176-x86_64.pkg.tar.zst").write_bytes(b"pkg")
+
+    result = _run(checkout, bin_dir, record_file, "-l", str(local), "kde")
+
+    assert result.returncode == 0, result.stderr
+    arguments = record_file.read_text(encoding="utf-8").splitlines()
+    assert "LOCAL_REPO=/build/local-repo" in arguments
+    assert f"{local}:/build/local-repo:ro" in arguments
+
+
+@pytest.mark.parametrize("make_directory", [True, False])
+def test_a_local_directory_without_packages_is_refused_before_the_build(exec_tmp_path, make_directory):
+    checkout = _make_checkout(exec_tmp_path)
+    bin_dir, record_file = _fake_podman(exec_tmp_path)
+    local = exec_tmp_path / "packages"
+    if make_directory:
+        local.mkdir()
+
+    result = _run(checkout, bin_dir, record_file, "-l", str(local), "kde")
+
+    assert result.returncode != 0
+    assert not record_file.exists()
+
+
+def test_an_empty_local_directory_argument_is_refused(exec_tmp_path):
+    # `-l "$PKGDEST"` with the variable unset must not become a plain build.
+    checkout = _make_checkout(exec_tmp_path)
+    bin_dir, record_file = _fake_podman(exec_tmp_path)
+
+    result = _run(checkout, bin_dir, record_file, "-l", "", "kde")
+
+    assert result.returncode != 0
+    assert not record_file.exists()

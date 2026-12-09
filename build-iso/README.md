@@ -112,7 +112,7 @@ Stage by stage, in the order `main()` runs them:
 |:---|:---|:---|
 | `resolve_kernel` | turns `big` / `big73` / `lts` / `latest` / `oldlts` into a real package name (`linux-big72`, `linux612`) | the profiles carry the placeholder `KERNEL`, not a version, so a kernel bump needs no commit |
 | `prepare_host` | installs the build tools and keyrings, creates loop devices, writes `manjaro-tools.conf` | the container is disposable and ships none of this |
-| `configure_build_repos` | adds the BigLinux repositories to the *build* pacman config, drops the profile's `user-repos.conf`, sets the compression | the chroots must be able to install our packages, not only Manjaro's — from one list, since manjaro-tools concatenates the profile's onto this one and pacman rejects the repeats |
+| `configure_build_repos` | adds the BigLinux repositories to the *build* pacman config (with `LOCAL_REPO`, a database over copies of its packages first), drops the profile's `user-repos.conf`, sets the compression | the chroots must be able to install our packages, not only Manjaro's — from one list, since manjaro-tools concatenates the profile's onto this one and pacman rejects the repeats |
 | `patch_manjaro_tools` | edits `util-iso.sh` / `util-iso-image.sh`: profile path, volume label, kernel check, image cleanups, live-user fix; applies `miso-persistence.patch` to the live hook | none of these have a configuration knob upstream |
 | `use_secureboot_loader` | with `SECUREBOOT=true`: installs `big-secureboot-live` on the build host and puts its signed loader in place of the GRUB `prepare_grub` builds for EFI | firmware with Secure Boot on refuses an unsigned loader |
 | `configure_profile` | rewrites the *profile* in place: branch mirrors, volume label, `KERNEL` placeholders, `/etc/big-release` | the profile in git is branch-agnostic; the build makes it concrete |
@@ -211,6 +211,7 @@ release build:
 | `BIGLINUX_BRANCH` | `stable` | `stable` \| `testing` \| `development` (additive: testing sits *above* stable) |
 | `BIGCOMMUNITY_BRANCH` | `stable` | same, bigcommunity only |
 | `COMMUNITY_TESTING` | `false` | biglinux only: `true` adds `[community-testing]` — testing alone — right above the BigLinux repositories, in the build and in the installed system, plus `community-keyring`, and `community-livecd-key` in place of `big-keyring-livecd` (`biglinux-livecd-key` in XivaStudio) for the live session |
+| `LOCAL_REPO` | — | absolute path of a directory of packages built on this machine (`build-local.sh -l`), read and never written: copied into `[biglinux-local]`, the one unsigned section, above every repository in the build only, never in the installed system, the newest build of each package winning; the ISO name carries `_LOCAL` |
 | `RELEASE_TAG` | today | date stamped into `/etc/big-release` and the ISO name |
 | `WORK_PATH` | `<checkout>/output` | where the ISO ends up |
 | `DISTRONAME` | detected | `biglinux` or `bigcommunity`, from the profile dirs |
@@ -232,7 +233,7 @@ release build:
 > (`sources/common/overlays/root/etc/pacman.conf`) a fork edits.
 >
 > Order, both in the build and in the installed system: `[biglinux-priority]`
-> above Manjaro's `[core]` (it holds BigLinux builds of packages Manjaro also has,
+> (below `[biglinux-local]`, in the build only, with `LOCAL_REPO`) above Manjaro's `[core]` (it holds BigLinux builds of packages Manjaro also has,
 > so it must win), then Manjaro, the community repositories (bigcommunity), and
 > `[biglinux-testing]` (only on a testing build), `[biglinux-stable]` and
 > `[biglinux-extra]` last.
@@ -271,6 +272,7 @@ place that decides it. The publishers move the file; none of them renames it.
 | Manjaro stable + our development | `biglinux_DEVELOPMENT_<date>_k612.iso` |
 | Manjaro testing | `biglinux_DEVELOPMENT_ManTesting_<date>_k612.iso` |
 | Manjaro unstable | `biglinux_DEVELOPMENT_ManUnstable_<date>_k612.iso` |
+| any of these, with `LOCAL_REPO` | `_LOCAL` ahead of the tier: `biglinux_LOCAL_TESTING_<date>_k612.iso` |
 
 Both branches vote, and Manjaro's is asked first: a non-stable Manjaro makes the
 build a development one whatever our own branch says. `kde` carries no flavour
