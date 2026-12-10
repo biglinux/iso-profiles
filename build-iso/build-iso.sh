@@ -322,9 +322,9 @@ biglinux_package_version() {
     # version is the one the ISO gets.
     if [[ -n "${LOCAL_REPO:-}" ]]; then
         while IFS= read -r file; do
-            # .PKGINFO comes first in a package, so -q stops reading there.
-            # pkgver = 7.3-1: the version without its release, as below.
-            bsdtar -xqOf "$file" .PKGINFO | awk -F' = ' -v want="$package" '
+            # .PKGINFO comes first in a package, so --occurrence stops reading
+            # there. pkgver = 7.3-1: the version without its release, as below.
+            tar --occurrence=1 -xOf "$file" .PKGINFO | awk -F' = ' -v want="$package" '
                 $1 == "pkgname" { name = $2 }
                 $1 == "pkgver" { version = $2; sub(/-[^-]*$/, "", version) }
                 END { if (name == want) print version; exit name != want }' && return 0

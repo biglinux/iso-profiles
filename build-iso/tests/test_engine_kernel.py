@@ -160,7 +160,7 @@ def test_big_lts_built_here_wins(tmp_path):
     pkgdir.mkdir()
     (pkgdir / ".PKGINFO").write_text("pkgname = linux-big-lts\npkgver = 7.3-1\n", encoding="utf-8")
     subprocess.run(
-        ["bsdtar", "-cf", str(local / "linux-big-lts-7.3-1-x86_64.pkg.tar"), "-C", str(pkgdir), ".PKGINFO"],
+        ["tar", "-cf", str(local / "linux-big-lts-7.3-1-x86_64.pkg.tar"), "-C", str(pkgdir), ".PKGINFO"],
         check=True,
     )
     script = f"""
