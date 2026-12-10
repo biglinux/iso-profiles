@@ -12,13 +12,16 @@
 #   ./build-iso/build-local.sh -m testing -b testing kde
 #
 # Usage: build-local.sh [options] <edition> [kernel]
-#   kernel: big (default, the current series) | big<series> (big73) | lts | latest | oldlts
+#   kernel: big-lts (default, the long-term series) | big (the current series) |
+#           big<series> (big73) | lts | latest | oldlts
 #   -m <branch>   Manjaro branch: stable (default) | testing | unstable
 #   -b <branch>   BigLinux branch: stable (default) | testing
 #   -c <branch>   BigCommunity branch: stable (default) | testing
 #   -t            add [community-testing] above the BigLinux repositories (biglinux)
 #   -d <driver>   video driver: big (default, mesa-big) | manjaro (Manjaro's mesa)
-#   -s            boot through the signed Secure Boot loader (a Big kernel only)
+#   -s            boot through the signed Secure Boot loader (the default for a
+#                 Big kernel)
+#   -u            boot through the unsigned GRUB of manjaro-tools instead
 #   -l <dir>      packages built here (makepkg's output in DIR) above every
 #                 repository; the ISO name carries _LOCAL, a test build only
 #   -o <dir>      output directory (default: ./output)
@@ -39,16 +42,17 @@ usage() {
     exit "${1:-0}"
 }
 
-manjaroBranch=stable biglinuxBranch=stable communityBranch=stable communityTesting=false mesa=big secureboot=false
+manjaroBranch=stable biglinuxBranch=stable communityBranch=stable communityTesting=false mesa=big unsigned=false
 outputDir="$PWD/output" image="" localRepo="" localRequested=false
-while getopts 'm:b:c:td:sl:o:i:h' opt; do
+while getopts 'm:b:c:td:sul:o:i:h' opt; do
     case "$opt" in
         m) manjaroBranch=$OPTARG ;;
         b) biglinuxBranch=$OPTARG ;;
         c) communityBranch=$OPTARG ;;
         t) communityTesting=true ;;
         d) mesa=$OPTARG ;;
-        s) secureboot=true ;;
+        s) unsigned=false ;;
+        u) unsigned=true ;;
         l) localRepo=$OPTARG localRequested=true ;;
         o) outputDir=$OPTARG ;;
         i) image=$OPTARG ;;
@@ -58,7 +62,12 @@ while getopts 'm:b:c:td:sl:o:i:h' opt; do
 done
 shift $((OPTIND - 1))
 edition="${1:-}"
-kernel="${2:-big}"
+kernel="${2:-big-lts}"
+# The signed loader starts only a Big kernel.
+secureboot=false
+if [[ $unsigned == false && $kernel == big* ]]; then
+    secureboot=true
+fi
 [[ -n "$edition" ]] || usage 1
 
 # Same detection the engine does, to pick the default container image.

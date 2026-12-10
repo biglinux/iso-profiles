@@ -25,8 +25,12 @@ on:
       kernel:
         description: "Kernel"
         type: choice
-        default: lts
-        options: [lts, oldlts, latest, xanmod, xanmod-lts]
+        default: big-lts
+        options: [big-lts, big, lts, oldlts, latest]
+      secureboot:
+        description: "Boot through the signed Secure Boot loader (Big kernels only)"
+        type: boolean
+        default: true
       manjaro_branch:
         description: "Manjaro branch"
         type: choice
@@ -84,6 +88,8 @@ jobs:
           BIGLINUX_BRANCH: ${{ inputs.big_branch }}
           BIGCOMMUNITY_BRANCH: ${{ inputs.big_branch }}
           COMMUNITY_TESTING: ${{ inputs.community_testing }}
+          # The signed loader starts only a Big kernel.
+          SECUREBOOT: ${{ inputs.secureboot && startsWith(inputs.kernel, 'big') }}
         run: |
           export WORK_PATH="$GITHUB_WORKSPACE/output"
           bash build-iso/build-iso.sh

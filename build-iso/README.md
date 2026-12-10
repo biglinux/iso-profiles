@@ -110,7 +110,7 @@ Stage by stage, in the order `main()` runs them:
 
 | Stage | What it does | Why it has to exist |
 |:---|:---|:---|
-| `resolve_kernel` | turns `big` / `big73` / `lts` / `latest` / `oldlts` into a real package name (`linux-big72`, `linux612`) | the profiles carry the placeholder `KERNEL`, not a version, so a kernel bump needs no commit |
+| `resolve_kernel` | turns `big-lts` / `big` / `big73` / `lts` / `latest` / `oldlts` into a real package name (`linux-big73`, `linux612`) | the profiles carry the placeholder `KERNEL`, not a version, so a kernel bump needs no commit |
 | `prepare_host` | installs the build tools and keyrings, creates loop devices, writes `manjaro-tools.conf` | the container is disposable and ships none of this |
 | `configure_build_repos` | adds the BigLinux repositories to the *build* pacman config (with `LOCAL_REPO`, a database over copies of its packages first), drops the profile's `user-repos.conf`, sets the compression | the chroots must be able to install our packages, not only Manjaro's — from one list, since manjaro-tools concatenates the profile's onto this one and pacman rejects the repeats |
 | `patch_manjaro_tools` | edits `util-iso.sh` / `util-iso-image.sh`: profile path, volume label, kernel check, image cleanups, live-user fix; applies `miso-persistence.patch` to the live hook | none of these have a configuration knob upstream |
@@ -204,9 +204,9 @@ release build:
 | Variable | Default | Meaning |
 |:---|:---|:---|
 | `EDITION` (or `$1`) | — | **required.** Profile to build (`kde`, `xivastudio`, …) |
-| `KERNEL` | `big` | `big` \| `big<series>` (`big73`) \| `lts` \| `latest` \| `oldlts` |
+| `KERNEL` | `big-lts` | `big-lts` \| `big` \| `big<series>` (`big73`) \| `lts` \| `latest` \| `oldlts` |
 | `MESA` | `big` | video driver: `big` swaps Manjaro's mesa and the drivers split out of it for `mesa-big` and `lib32-mesa-big`; `manjaro` keeps the profile's lists |
-| `SECUREBOOT` | `false` | `true` boots the ISO through `big-secureboot-live`'s signed chain (shim, MokManager, the BigLinux GRUB), which starts with Secure Boot on or off; a Big kernel only. `false` keeps the unsigned GRUB of manjaro-tools, which starts with Secure Boot off |
+| `SECUREBOOT` | `false` | `true` boots the ISO through `big-secureboot-live`'s signed chain (shim, MokManager, the BigLinux GRUB), which starts with Secure Boot on or off, and carries `big-secureboot` in the image for the installer to enable where Secure Boot is on; a Big kernel only. `false` keeps the unsigned GRUB of manjaro-tools, which starts with Secure Boot off. The engine's own default stays `false`, since gitrepo reads it to know the engine supports Secure Boot; the workflow, `build-local.sh` and the GitLab example turn it on for every Big kernel unless asked not to (`build-local.sh -u`) |
 | `MANJARO_BRANCH` | `stable` | `stable` \| `testing` \| `unstable` |
 | `BIGLINUX_BRANCH` | `stable` | `stable` \| `testing` \| `development` (additive: testing sits *above* stable) |
 | `BIGCOMMUNITY_BRANCH` | `stable` | same, bigcommunity only |
@@ -245,12 +245,15 @@ release build:
 | `lts` | kernel.org's longterm feed, newest entry | `linux612`, … |
 | `oldlts` | kernel.org's longterm feed, second entry | the previous longterm |
 | `latest` | the `linux-latest` meta package's `kernelver` | `linux71`, … |
-| `big` | the version of the `linux-big` meta package in the BigLinux repositories (testing above stable on a testing build) | `linux-big72`, … |
-| `big73` | the series named, once the BigLinux repositories of the build's branch have its package | `linux-big73` |
+| `big-lts` | the version of the `linux-big-lts` meta package, in `LOCAL_REPO` first, then the BigLinux repositories (testing above stable on a testing build) | `linux-big73`, with the `linux-big-lts` meta packages in the lists |
+| `big` | the version of the `linux-big` meta package, in `LOCAL_REPO` first, then the BigLinux repositories (testing above stable on a testing build) | `linux-big72`, … |
+| `big73` | the series named, once `LOCAL_REPO` or the BigLinux repositories of the build's branch have its package | `linux-big73` |
 
 Whatever comes out fills the `KERNEL` placeholders in the `Packages-*` files. So
 `KERNEL-nvidia-580xx` becomes `linux612-nvidia-580xx` without anyone editing a
-list.
+list. With `big-lts` they become the meta packages (`linux-big-lts-nvidia-580xx`),
+so the installed system follows the long-term series; `Packages-Mhwd` keeps the
+series (`linux-big73-...`), since the driver step installs a module for the kernel it finds.
 
 ### The published name
 

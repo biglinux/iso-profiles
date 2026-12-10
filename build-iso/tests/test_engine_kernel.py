@@ -134,3 +134,56 @@ def test_unknown_selector_refused(tmp_path, selector):
 
     assert proc.returncode != 0
     assert "unsupported kernel selector" in proc.stderr
+
+
+def test_big_lts_resolves_to_its_series(tmp_path):
+    database(
+        tmp_path,
+        "biglinux-stable",
+        "linux-big-1:7.4-1",
+        "linux-big-lts-7.3-1",
+        "linux-big-lts-headers-7.3-1",
+        "linux-big73-7.3.8-1",
+    )
+
+    proc = resolve("big-lts", tmp_path)
+
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == "-big73"
+
+
+def test_big_lts_built_here_wins(tmp_path):
+    database(tmp_path, "biglinux-stable", "linux-big-lts-7.2-1")
+    local = tmp_path / "local"
+    pkgdir = tmp_path / "pkg"
+    local.mkdir()
+    pkgdir.mkdir()
+    (pkgdir / ".PKGINFO").write_text("pkgname = linux-big-lts\npkgver = 7.3-1\n", encoding="utf-8")
+    subprocess.run(
+        ["bsdtar", "-cf", str(local / "linux-big-lts-7.3-1-x86_64.pkg.tar"), "-C", str(pkgdir), ".PKGINFO"],
+        check=True,
+    )
+    script = f"""
+        source "{ENGINE}"
+        msg() {{ :; }}
+        fetch_biglinux_database() {{ cp "$DATABASES/$1.db" "$2"; }}
+        resolve_kernel
+        printf '%s %s\\n' "$KERNEL_NAME" "$KERNEL_META"
+    """
+    proc = subprocess.run(
+        ["bash", "-c", script],
+        check=False,
+        capture_output=True,
+        text=True,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "KERNEL": "big-lts",
+            "BIGLINUX_BRANCH": "stable",
+            "DISTRONAME": "biglinux",
+            "DATABASES": str(tmp_path),
+            "LOCAL_REPO": str(local),
+        },
+    )
+
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.split() == ["-big73", "linux-big-lts"]
