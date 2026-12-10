@@ -130,7 +130,9 @@ jobs:
     permissions:
       contents: read
       packages: read
-    uses: $/.github/workflows/openqa.yml
+    # actionlint, which the workflow-syntax check runs, does not know the
+    # self-repository syntax (uses: $/...) yet.
+    uses: ./.github/workflows/openqa.yml # zizmor: ignore[self-repository]
     with:
       candidate_artifact: ${{ needs.build.outputs.candidate_artifact }}
       iso_filename: ${{ needs.build.outputs.iso }}
