@@ -33,7 +33,7 @@ scriptDir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # no other signal that main()'s stage order is load-bearing: move collect_output
 # above run_build and the failure is an empty file name, not an error.
 KERNEL_NAME=""    # set by resolve_kernel; read by configure_profile, run_build, collect_output
-KERNEL_META=""    # set by resolve_kernel for big-lts; read by select_kernel_packages
+KERNEL_META=""    # set by resolve_kernel for big and big-lts; read by select_kernel_packages
 ISO_BASENAME=""   # set by collect_output; read by main's closing message
 
 msg() { printf '\n==> %s\n' "$*"; }
@@ -358,22 +358,20 @@ resolve_kernel() {
                 | awk -F= '/^kernelver=/{print $2}')
             ;;
         big)
-            # linux-big is a meta package whose version is the current series
-            # (1:7.2 -> linux-big72, with linux-big72-headers, -nvidia, ...).
-            # The series package is installed rather than the meta package:
-            # while two series are current, the meta package depends on both.
+            # linux-big is the meta package of the current series (1:7.3 ->
+            # linux-big73), linux-big-lts below that of the long-term one. The
+            # ISO installs the meta packages, so an installed system moves to
+            # the next series of its kind by updating; the series names the
+            # kernel manjaro-tools boots.
             local version
             if ! version=$(biglinux_package_version linux-big); then
                 die "linux-big not found in the BigLinux $BIGLINUX_BRANCH repositories"
             fi
             version=${version#*:}
             KERNEL_NAME="-big${version//./}"
+            KERNEL_META=linux-big
             ;;
         big-lts)
-            # linux-big-lts is the meta package of the long-term series
-            # (7.3-1 -> linux-big73). The ISO installs the meta packages, so
-            # an installed system moves to the next long-term series by
-            # updating; the series names the kernel manjaro-tools boots.
             local version
             if ! version=$(biglinux_package_version linux-big-lts); then
                 die "linux-big-lts not found in the BigLinux $BIGLINUX_BRANCH repositories"

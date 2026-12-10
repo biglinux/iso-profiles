@@ -36,7 +36,7 @@ def resolve(kernel, databases, branch="stable", distroname="biglinux"):
             cp "$DATABASES/$1.db" "$2"
         }}
         resolve_kernel
-        printf '%s\\n' "$KERNEL_NAME"
+        printf '%s %s\\n' "$KERNEL_NAME" "$KERNEL_META"
     """
     return subprocess.run(
         ["bash", "-c", script],
@@ -67,7 +67,7 @@ def test_big_resolves_to_current_series(tmp_path, distroname):
     proc = resolve("big", tmp_path, distroname=distroname)
 
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip() == "-big72"
+    assert proc.stdout.split() == ["-big72", "linux-big"]
 
 
 def test_testing_series_overrides_stable(tmp_path):
@@ -77,7 +77,7 @@ def test_testing_series_overrides_stable(tmp_path):
     proc = resolve("big", tmp_path, branch="testing")
 
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip() == "-big73"
+    assert proc.stdout.split() == ["-big73", "linux-big"]
 
 
 def test_testing_falls_back_to_stable(tmp_path):
@@ -87,7 +87,7 @@ def test_testing_falls_back_to_stable(tmp_path):
     proc = resolve("big", tmp_path, branch="testing")
 
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip() == "-big72"
+    assert proc.stdout.split() == ["-big72", "linux-big"]
 
 
 def test_missing_linux_big_stops_build(tmp_path):
@@ -149,7 +149,7 @@ def test_big_lts_resolves_to_its_series(tmp_path):
     proc = resolve("big-lts", tmp_path)
 
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip() == "-big73"
+    assert proc.stdout.split() == ["-big73", "linux-big-lts"]
 
 
 def test_big_lts_built_here_wins(tmp_path):

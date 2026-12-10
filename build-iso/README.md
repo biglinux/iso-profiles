@@ -246,14 +246,14 @@ release build:
 | `oldlts` | kernel.org's longterm feed, second entry | the previous longterm |
 | `latest` | the `linux-latest` meta package's `kernelver` | `linux71`, … |
 | `big-lts` | the version of the `linux-big-lts` meta package, in `LOCAL_REPO` first, then the BigLinux repositories (testing above stable on a testing build) | `linux-big73`, with the `linux-big-lts` meta packages in the lists |
-| `big` | the version of the `linux-big` meta package, in `LOCAL_REPO` first, then the BigLinux repositories (testing above stable on a testing build) | `linux-big72`, … |
+| `big` | the version of the `linux-big` meta package, in `LOCAL_REPO` first, then the BigLinux repositories (testing above stable on a testing build) | `linux-big73`, with the `linux-big` meta packages in the lists |
 | `big73` | the series named, once `LOCAL_REPO` or the BigLinux repositories of the build's branch have its package | `linux-big73` |
 
 Whatever comes out fills the `KERNEL` placeholders in the `Packages-*` files. So
 `KERNEL-nvidia-580xx` becomes `linux612-nvidia-580xx` without anyone editing a
-list. With `big-lts` they become the meta packages (`linux-big-lts-nvidia-580xx`),
-so the installed system follows the long-term series; `Packages-Mhwd` keeps the
-series (`linux-big73-...`), since the driver step installs a module for the kernel it finds.
+list. With `big-lts` or `big` they become the meta packages
+(`linux-big-lts-nvidia-580xx`, `linux-big-headers`), so the installed system
+follows the long-term or the current series; `Packages-Mhwd` keeps the series (`linux-big73-...`), since the driver step installs a module for the kernel it finds.
 
 ### The published name
 
