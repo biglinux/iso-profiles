@@ -152,17 +152,21 @@ def test_big_lts_resolves_to_its_series(tmp_path):
     assert proc.stdout.split() == ["-big73", "linux-big-lts"]
 
 
-def test_big_lts_built_here_wins(tmp_path):
+@pytest.mark.parametrize("built", [["7.3-1"], ["7.2-1", "7.3-1"], ["7.3-1", "7.10-1"]])
+def test_big_lts_built_here_wins(tmp_path, built):
     database(tmp_path, "biglinux-stable", "linux-big-lts-7.2-1")
     local = tmp_path / "local"
-    pkgdir = tmp_path / "pkg"
     local.mkdir()
-    pkgdir.mkdir()
-    (pkgdir / ".PKGINFO").write_text("pkgname = linux-big-lts\npkgver = 7.3-1\n", encoding="utf-8")
-    subprocess.run(
-        ["tar", "-cf", str(local / "linux-big-lts-7.3-1-x86_64.pkg.tar"), "-C", str(pkgdir), ".PKGINFO"],
-        check=True,
-    )
+    for version in built:
+        pkgdir = tmp_path / version
+        pkgdir.mkdir()
+        (pkgdir / ".PKGINFO").write_text(f"pkgname = linux-big-lts\npkgver = {version}\n", encoding="utf-8")
+        subprocess.run(
+            ["tar", "-cf", str(local / f"linux-big-lts-{version}-x86_64.pkg.tar"), "-C", str(pkgdir), ".PKGINFO"],
+            check=True,
+        )
+    # The newest build wins whatever its file name sorts as.
+    newest = "-big" + built[-1].split("-")[0].replace(".", "")
     script = f"""
         source "{ENGINE}"
         msg() {{ :; }}
@@ -186,4 +190,4 @@ def test_big_lts_built_here_wins(tmp_path):
     )
 
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.split() == ["-big73", "linux-big-lts"]
+    assert proc.stdout.split() == [newest, "linux-big-lts"]

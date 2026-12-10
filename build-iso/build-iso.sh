@@ -321,14 +321,24 @@ biglinux_package_version() {
     # Packages built here win over every repository in the build, so their
     # version is the one the ISO gets.
     if [[ -n "${LOCAL_REPO:-}" ]]; then
+        local versions=()
         while IFS= read -r file; do
             # .PKGINFO comes first in a package, so --occurrence stops reading
             # there. pkgver = 7.3-1: the version without its release, as below.
-            tar --occurrence=1 -xOf "$file" .PKGINFO | awk -F' = ' -v want="$package" '
+            versions+=("$(tar --occurrence=1 -xOf "$file" .PKGINFO | awk -F' = ' -v want="$package" '
                 $1 == "pkgname" { name = $2 }
                 $1 == "pkgver" { version = $2; sub(/-[^-]*$/, "", version) }
-                END { if (name == want) print version; exit name != want }' && return 0
+                END { if (name == want) print version }')")
         done < <(local_packages)
+        # The newest build, as the local repository stages it: epoch first,
+        # then the version.
+        local newest
+        newest=$(printf '%s\n' "${versions[@]}" | awk -F: 'NF { print (NF > 1 ? $0 : "0:" $0) }' |
+            sort -t: -k1,1n -k2,2V | tail -n 1)
+        if [[ -n $newest ]]; then
+            printf '%s\n' "${newest#0:}"
+            return 0
+        fi
     fi
     local sections=(biglinux-stable)
     if [[ "$BIGLINUX_BRANCH" == "testing" ]]; then
