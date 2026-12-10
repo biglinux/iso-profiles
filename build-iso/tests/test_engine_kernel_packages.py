@@ -66,6 +66,11 @@ def test_big_lts_installs_the_meta_packages(tmp_path):
     )
 
     assert proc.returncode == 0, proc.stderr
-    assert (edition / "Packages-Root").read_text(encoding="utf-8").splitlines() == ["linux-big-lts", "linux-big-lts-headers"]
+    assert (edition / "Packages-Root").read_text(encoding="utf-8").splitlines() == [
+        "linux-big-lts",
+        "linux-big73",
+        "linux-big-lts-headers",
+        "linux-big73-headers",
+    ]
     # The driver step installs a module for the series it finds installed.
     assert (edition / "Packages-Mhwd").read_text(encoding="utf-8").splitlines() == ["linux-big73-broadcom-wl"]

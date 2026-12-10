@@ -1118,7 +1118,12 @@ select_kernel_packages() {
         # The driver step installs a module for the series it finds installed,
         # so its own repository holds series packages, never meta packages.
         if [[ -n $KERNEL_META && ${pkg_file##*/} != Packages-Mhwd ]]; then
-            sed -i "s/^KERNEL\b/${KERNEL_META}/" "$pkg_file"
+            # The series is listed too, so the installed system has it
+            # explicitly installed from the start and keeps it when the meta
+            # package moves on.
+            sed -i -e "s/^KERNEL$/${KERNEL_META}\nlinux${KERNEL_NAME}/" \
+                -e "s/^KERNEL-headers$/${KERNEL_META}-headers\nlinux${KERNEL_NAME}-headers/" \
+                -e "s/^KERNEL\b/${KERNEL_META}/" "$pkg_file"
         else
             sed -i "s/^KERNEL\b/linux${KERNEL_NAME}/" "$pkg_file"
         fi

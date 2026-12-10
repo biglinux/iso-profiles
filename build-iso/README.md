@@ -253,7 +253,9 @@ Whatever comes out fills the `KERNEL` placeholders in the `Packages-*` files. So
 `KERNEL-nvidia-580xx` becomes `linux612-nvidia-580xx` without anyone editing a
 list. With `big-lts` or `big` they become the meta packages
 (`linux-big-lts-nvidia-580xx`, `linux-big-headers`), so the installed system
-follows the long-term or the current series; `Packages-Mhwd` keeps the series (`linux-big73-...`), since the driver step installs a module for the kernel it finds.
+follows the long-term or the current series. The series itself (`linux-big73`,
+`linux-big73-headers`) is listed next to them, so it is explicitly installed
+and stays when the meta packages move on; `Packages-Mhwd` keeps the series (`linux-big73-...`), since the driver step installs a module for the kernel it finds.
 
 ### The published name
 
