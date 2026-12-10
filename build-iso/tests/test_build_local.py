@@ -243,3 +243,26 @@ def test_an_empty_local_directory_argument_is_refused(exec_tmp_path):
 
     assert result.returncode != 0
     assert not record_file.exists()
+
+
+@pytest.mark.parametrize(
+    ("args", "kernel", "secureboot"),
+    [
+        (["kde"], "big-lts", "true"),
+        (["kde", "big73"], "big73", "true"),
+        (["-u", "kde"], "big-lts", "false"),
+        (["-s", "kde"], "big-lts", "true"),
+        # The signed loader starts only a Big kernel.
+        (["kde", "lts"], "lts", "false"),
+    ],
+)
+def test_big_kernels_boot_signed_by_default(exec_tmp_path, args, kernel, secureboot):
+    checkout = _make_checkout(exec_tmp_path)
+    bin_dir, record_file = _fake_podman(exec_tmp_path)
+
+    result = _run(checkout, bin_dir, record_file, *args)
+
+    assert result.returncode == 0, result.stderr
+    arguments = record_file.read_text(encoding="utf-8").splitlines()
+    assert f"KERNEL={kernel}" in arguments
+    assert f"SECUREBOOT={secureboot}" in arguments

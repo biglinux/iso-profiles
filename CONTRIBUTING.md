@@ -24,6 +24,9 @@ then build.
 ./build-iso/build-local.sh -b testing kde
 ```
 
+By default it builds with `linux-big-lts` and boots through the signed Secure
+Boot loader; `-u` builds the unsigned loader instead.
+
 The build runs in a container; nothing is installed on the host. The ISO and
 its package list (`<iso>.pkgs`) land in `./output`. `-h` lists the kernel,
 branch, driver and output options.
@@ -33,9 +36,9 @@ an ISO before it is published: build it with makepkg and pass its directory
 with `-l`. Those packages win over every repository in the build, and the ISO
 name carries `_LOCAL`, since what it holds was never published. The installed
 system's pacman.conf does not list them. `/opt/mhwd` is still filled from the
-repositories. The kernel series is resolved from the published repositories
-only, so `-l` can replace a kernel only within a published series. A release
-candidate is always built from published packages.
+repositories. The kernel selectors read the packages built here first: a
+`linux-big`, `linux-big-lts` or `linux-big<series>` in the directory decides
+the series. A release candidate is always built from published packages.
 
 ## Run the gate
 

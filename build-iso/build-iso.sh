@@ -33,6 +33,7 @@ scriptDir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # no other signal that main()'s stage order is load-bearing: move collect_output
 # above run_build and the failure is an empty file name, not an error.
 KERNEL_NAME=""    # set by resolve_kernel; read by configure_profile, run_build, collect_output
+KERNEL_META=""    # set by resolve_kernel for big and big-lts; read by select_kernel_packages
 ISO_BASENAME=""   # set by collect_output; read by main's closing message
 
 msg() { printf '\n==> %s\n' "$*"; }
@@ -133,7 +134,7 @@ read_inputs() {
     [[ -n "$EDITION" ]] || die "no edition given (e.g.: bash build-iso/build-iso.sh kde)"
 
     # A selector; resolve_kernel turns it into linux612 or linux-big72.
-    KERNEL="${KERNEL:-big}"
+    KERNEL="${KERNEL:-big-lts}"
     # The video driver: big is mesa-big, from the BigLinux repositories;
     # manjaro keeps the profile's Manjaro mesa.
     MESA="${MESA:-big}"
@@ -316,7 +317,29 @@ fetch_biglinux_database() {
 # The version of a BigLinux package in the build's branch: a testing build
 # sees [biglinux-testing] above [biglinux-stable], as its pacman.conf does.
 biglinux_package_version() {
-    local package="$1" database section status=1
+    local package="$1" database section status=1 file
+    # Packages built here win over every repository in the build, so their
+    # version is the one the ISO gets.
+    if [[ -n "${LOCAL_REPO:-}" ]]; then
+        local versions=()
+        while IFS= read -r file; do
+            # .PKGINFO comes first in a package, so --occurrence stops reading
+            # there. pkgver = 7.3-1: the version without its release, as below.
+            versions+=("$(tar --occurrence=1 -xOf "$file" .PKGINFO | awk -F' = ' -v want="$package" '
+                $1 == "pkgname" { name = $2 }
+                $1 == "pkgver" { version = $2; sub(/-[^-]*$/, "", version) }
+                END { if (name == want) print version }')")
+        done < <(local_packages)
+        # The newest build, as the local repository stages it: epoch first,
+        # then the version.
+        local newest
+        newest=$(printf '%s\n' "${versions[@]}" | awk -F: 'NF { print (NF > 1 ? $0 : "0:" $0) }' |
+            sort -t: -k1,1n -k2,2V | tail -n 1)
+        if [[ -n $newest ]]; then
+            printf '%s\n' "${newest#0:}"
+            return 0
+        fi
+    fi
     local sections=(biglinux-stable)
     if [[ "$BIGLINUX_BRANCH" == "testing" ]]; then
         sections=(biglinux-testing biglinux-stable)
@@ -345,16 +368,27 @@ resolve_kernel() {
                 | awk -F= '/^kernelver=/{print $2}')
             ;;
         big)
-            # linux-big is a meta package whose version is the current series
-            # (1:7.2 -> linux-big72, with linux-big72-headers, -nvidia, ...).
-            # The series package is installed rather than the meta package:
-            # while two series are current, the meta package depends on both.
+            # linux-big is the meta package of the current series (1:7.3 ->
+            # linux-big73), linux-big-lts below that of the long-term one. The
+            # ISO installs the meta packages, so an installed system moves to
+            # the next series of its kind by updating; the series names the
+            # kernel manjaro-tools boots.
             local version
             if ! version=$(biglinux_package_version linux-big); then
                 die "linux-big not found in the BigLinux $BIGLINUX_BRANCH repositories"
             fi
             version=${version#*:}
             KERNEL_NAME="-big${version//./}"
+            KERNEL_META=linux-big
+            ;;
+        big-lts)
+            local version
+            if ! version=$(biglinux_package_version linux-big-lts); then
+                die "linux-big-lts not found in the BigLinux $BIGLINUX_BRANCH repositories"
+            fi
+            version=${version#*:}
+            KERNEL_NAME="-big${version//./}"
+            KERNEL_META=linux-big-lts
             ;;
         big[0-9]*)
             # One series, named after its package: big73 -> linux-big73.
@@ -364,7 +398,7 @@ resolve_kernel() {
             fi
             KERNEL_NAME="-$KERNEL"
             ;;
-        *) die "unsupported kernel selector: $KERNEL (use big, big<series>, lts, latest or oldlts)" ;;
+        *) die "unsupported kernel selector: $KERNEL (use big-lts, big, big<series>, lts, latest or oldlts)" ;;
     esac
     [[ "$KERNEL_NAME" =~ ^[0-9][0-9][0-9]?$ || "$KERNEL_NAME" =~ ^-big[0-9]+$ ]] \
         || die "could not resolve '$KERNEL' to a kernel version (got: '$KERNEL_NAME')"
@@ -1034,6 +1068,13 @@ configure_profile() {
 
     swap_mesa
 
+    # The installer enables big-secureboot where the firmware has Secure Boot
+    # on, without a network (biglinux-livecd's secureboot-install), and
+    # removes it elsewhere.
+    if [[ "$SECUREBOOT" == "true" ]]; then
+        printf '\nbig-secureboot\n' >>"$PROFILE_PATH_EDITION/Packages-Root"
+    fi
+
     # After the package lists have been assembled (the mesa swap above appends to
     # Packages-Root) and before the kernel placeholders are filled.
     apply_profile_removals
@@ -1084,7 +1125,18 @@ select_kernel_packages() {
         if [[ $KERNEL_NAME == -big* ]]; then
             sed -i '/470xx/d' "$pkg_file"
         fi
-        sed -i "s/^KERNEL\b/linux${KERNEL_NAME}/" "$pkg_file"
+        # The driver step installs a module for the series it finds installed,
+        # so its own repository holds series packages, never meta packages.
+        if [[ -n $KERNEL_META && ${pkg_file##*/} != Packages-Mhwd ]]; then
+            # The series is listed too, so the installed system has it
+            # explicitly installed from the start and keeps it when the meta
+            # package moves on.
+            sed -i -e "s/^KERNEL$/${KERNEL_META}\nlinux${KERNEL_NAME}/" \
+                -e "s/^KERNEL-headers$/${KERNEL_META}-headers\nlinux${KERNEL_NAME}-headers/" \
+                -e "s/^KERNEL\b/${KERNEL_META}/" "$pkg_file"
+        else
+            sed -i "s/^KERNEL\b/linux${KERNEL_NAME}/" "$pkg_file"
+        fi
     done
     # Every placeholder must be gone: a leftover literal "KERNEL" line makes
     # pacman fail deep inside the chroot, an hour into the build.

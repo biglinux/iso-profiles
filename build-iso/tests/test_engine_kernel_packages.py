@@ -49,3 +49,28 @@ def test_other_kernels_keep_nvidia_470xx(tmp_path):
         ">nonfree_x86_64 libxnvctrl-470xx",
         "linux618-headers",
     ]
+
+
+def test_big_lts_installs_the_meta_packages(tmp_path):
+    edition = tmp_path / "kde"
+    edition.mkdir()
+    (edition / "Packages-Root").write_text("KERNEL\nKERNEL-headers\n", encoding="utf-8")
+    (edition / "Packages-Mhwd").write_text("KERNEL-broadcom-wl\n", encoding="utf-8")
+    script = f'source "{ENGINE}"\nmsg() {{ :; }}\nKERNEL_NAME=-big73\nKERNEL_META=linux-big-lts\nselect_kernel_packages\n'
+    proc = subprocess.run(
+        ["bash", "-c", script],
+        check=False,
+        capture_output=True,
+        text=True,
+        env={"PATH": "/usr/bin:/bin", "PROFILE_PATH_EDITION": str(edition)},
+    )
+
+    assert proc.returncode == 0, proc.stderr
+    assert (edition / "Packages-Root").read_text(encoding="utf-8").splitlines() == [
+        "linux-big-lts",
+        "linux-big73",
+        "linux-big-lts-headers",
+        "linux-big73-headers",
+    ]
+    # The driver step installs a module for the series it finds installed.
+    assert (edition / "Packages-Mhwd").read_text(encoding="utf-8").splitlines() == ["linux-big73-broadcom-wl"]

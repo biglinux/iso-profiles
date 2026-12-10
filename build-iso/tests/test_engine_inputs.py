@@ -70,7 +70,7 @@ def community_profiles(tmp_path):
 def test_the_defaults_are_the_documented_ones(profiles):
     code, values, stderr = run_stages(profiles, EDITION="kde")
     assert code == 0, stderr
-    assert values["KERNEL"] == "big"
+    assert values["KERNEL"] == "big-lts"
     assert values["MESA"] == "big"
     assert values["SECUREBOOT"] == "false"
     assert values["MANJARO_BRANCH"] == "stable"
