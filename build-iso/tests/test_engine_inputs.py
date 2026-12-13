@@ -76,7 +76,7 @@ def test_the_defaults_are_the_documented_ones(profiles):
     assert values["MANJARO_BRANCH"] == "stable"
     assert values["BIGLINUX_BRANCH"] == "stable"
     assert values["BIGCOMMUNITY_BRANCH"] == "stable"
-    assert values["BUILD_MIRROR"] == "http://mirrors.manjaro.org/repo"
+    assert values["BUILD_MIRROR"] == "https://mirrors.manjaro.org/repo"
     assert values["BIGLINUX_REPO_HOST"] == "packages.biglinux.com.br"
     assert values["COMMUNITY_REPO_HOST"] == "repo.communitybig.org"
 
