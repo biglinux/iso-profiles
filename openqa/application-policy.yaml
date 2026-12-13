@@ -41,8 +41,6 @@ exclude:
       Runs as root through pkexec, and a root process cannot reach the user's
       accessibility bus, so a screen reader cannot read it; the smoke test also
       could not close a root window it does not own
-  - desktop_id: bigtts.desktop
-    reason: Selected-text handler requires text supplied by the desktop selection
   - desktop_id: br.com.biglinux.grub-restore.desktop
     reason: >-
       Runs as root through pkexec, and a root process cannot reach the user's
