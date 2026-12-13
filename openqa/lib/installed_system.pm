@@ -51,6 +51,13 @@ fi
     printf '%s\n' "$failed_unit_list"
     printf 'big-release: %s\n' "$release_present"
     printf 'failed units: %s\n' "$failed_units"
+    # Each failed unit's own account of why: the run ends before the guest's
+    # journal reaches its disk.
+    for unit in $(printf '%s\n' "$failed_unit_list" | awk 'NF {print $1}'); do
+        printf '\nsystemctl status %s:\n' "$unit"
+        systemctl status --no-pager --full "$unit" 2>&1 | head -40
+        journalctl -b --no-pager -o short-precise -u "$unit" 2>&1 | tail -60
+    done
     printf 'brave executable: %s\n' "$brave_present"
     printf 'overlay root: %s\n' "$overlay_root"
     printf 'EFI mount: %s\n' "$efi_mount"
