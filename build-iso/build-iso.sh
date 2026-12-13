@@ -164,7 +164,7 @@ read_inputs() {
     # is a cache key of its own, holding a copy of core.db nothing refreshes: the
     # build resolves package versions that were current weeks ago and then 404s
     # fetching them, an hour in. Normalised here so no caller can reintroduce it.
-    BUILD_MIRROR="${BUILD_MIRROR:-http://mirrors.manjaro.org/repo}"
+    BUILD_MIRROR="${BUILD_MIRROR:-https://mirrors.manjaro.org/repo}"
     while [[ "$BUILD_MIRROR" == */ ]]; do
         BUILD_MIRROR="${BUILD_MIRROR%/}"
     done

@@ -20,7 +20,9 @@ set -euo pipefail
 printf '%s\\n' "$@" > "$RECORD_FILE"
 for argument in "$@"; do
     case "$argument" in
-        *:/build/iso-profiles) (cd "${argument%%:/build/iso-profiles}" && find . -type f) > "$RECORD_FILE.files" ;;
+        *:/build/iso-profiles)
+            (cd "${argument%%:/build/iso-profiles}" && find . -type f) > "$RECORD_FILE.files"
+            (cd "${argument%%:/build/iso-profiles}" && find . -printf '%m %p\\n') > "$RECORD_FILE.modes" ;;
     esac
 done
 outputDir=
@@ -266,3 +268,36 @@ def test_big_kernels_boot_signed_by_default(exec_tmp_path, args, kernel, secureb
     arguments = record_file.read_text(encoding="utf-8").splitlines()
     assert f"KERNEL={kernel}" in arguments
     assert f"SECUREBOOT={secureboot}" in arguments
+
+
+def test_the_copy_carries_the_modes_of_a_022_checkout(exec_tmp_path):
+    # A clone or a build shell under umask 077 left the overlays 0600 in the
+    # ISO, and pacman then failed for every account but root.
+    checkout = _make_checkout(exec_tmp_path)
+    overlay = checkout / "biglinux" / "kde" / "root-overlay" / "etc"
+    overlay.mkdir(parents=True)
+    (overlay / "mirrorcdn").write_text("x", encoding="utf-8")
+    (overlay / "mirrorcdn").chmod(0o600)
+    overlay.chmod(0o700)
+    (checkout / "biglinux" / "kde" / "root-overlay").chmod(0o700)
+    bin_dir, record_file = _fake_podman(exec_tmp_path)
+    environment = dict(os.environ)
+    environment["PATH"] = f"{bin_dir}{os.pathsep}{environment['PATH']}"
+    environment["RECORD_FILE"] = str(record_file)
+
+    result = subprocess.run(
+        ["bash", "-c", "umask 077 && exec bash build-iso/build-local.sh kde"],
+        cwd=checkout,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    modes = dict(
+        reversed(line.split(" ", 1))
+        for line in (exec_tmp_path / "podman-args.modes").read_text(encoding="utf-8").splitlines()
+    )
+    assert modes["./biglinux/kde/root-overlay/etc/mirrorcdn"] == "644"
+    assert modes["./biglinux/kde/root-overlay/etc"] == "755"
+    assert modes["./build-iso/build-local.sh"] == "755"

@@ -41,8 +41,13 @@ exclude:
       Runs as root through pkexec, and a root process cannot reach the user's
       accessibility bus, so a screen reader cannot read it; the smoke test also
       could not close a root window it does not own
-  - desktop_id: bigtts.desktop
-    reason: Selected-text handler requires text supplied by the desktop selection
+  - desktop_id: br.com.biglinux.grub-restore.desktop
+    reason: >-
+      Runs as root through pkexec, and a root process cannot reach the user's
+      accessibility bus, so a screen reader cannot read it; the smoke test also
+      could not close a root window it does not own
+  - desktop_id: cartes-geo-handler.desktop
+    reason: Geographic URI handler requires a geo URI argument
   - desktop_id: gcr-prompter.desktop
     reason: Authentication prompter requires a request from another application
   - desktop_id: geoclue-demo-agent.desktop
@@ -117,6 +122,8 @@ exclude:
     reason: Night Time helper is a background service without a standalone window
   - desktop_id: org.kde.ksecretd.desktop
     reason: KDE secret service is a background session service
+  - desktop_id: org.kde.kwalletd.desktop
+    reason: KDE wallet service is started on demand over D-Bus and opens no window of its own
   - desktop_id: org.kde.kwin.dialoghelper.desktop
     reason: KDE helper entry has no executable command
   - desktop_id: org.kde.kwin.killer.desktop
@@ -137,6 +144,8 @@ exclude:
     reason: PolicyKit agent is managed by the session and only shows windows for authentication requests
   - desktop_id: org.kde.secretprompter.desktop
     reason: KDE helper entry has no executable command
+  - desktop_id: org.manjaro.pamac.installer.desktop
+    reason: Package installer handler requires a package file argument
   - desktop_id: pamac-installer.desktop
     reason: Package installer handler requires a package file argument
   - desktop_id: signon-ui.desktop
@@ -216,6 +225,12 @@ contracts:
   - desktop_id: bigcontrolcenter/me.timschneeberger.jdsp4linux.desktop
     kind: shared-window
     reason: JamesDSP is a resident audio service with a separately closable control window
+  - desktop_id: br.com.biglinux.tts.desktop
+    kind: standard
+    close_key: ctrl-q
+    reason: >-
+      Closing the window keeps the reader in the notification area for its
+      global reading shortcut; Ctrl+Q is its documented Quit
   - desktop_id: org.qbittorrent.qBittorrent.desktop
     kind: standard
     close_key: ctrl-q

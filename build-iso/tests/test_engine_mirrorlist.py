@@ -26,7 +26,7 @@ def write_mirrorlist(tmp_path, **env):
         text=True,
         env={
             "PATH": "/usr/bin:/bin",
-            "BUILD_MIRROR": "http://mirrors.manjaro.org/repo",
+            "BUILD_MIRROR": "https://mirrors.manjaro.org/repo",
             "MANJARO_BRANCH": "stable",
             **env,
         },
@@ -38,13 +38,13 @@ def write_mirrorlist(tmp_path, **env):
 def test_the_container_installs_from_the_build_mirror(tmp_path):
     written = write_mirrorlist(tmp_path)
     servers = [line for line in written.splitlines() if line.startswith("Server")]
-    assert servers == ["Server = http://mirrors.manjaro.org/repo/stable/$repo/$arch"]
+    assert servers == ["Server = https://mirrors.manjaro.org/repo/stable/$repo/$arch"]
 
 
 def test_the_branch_being_built_is_the_branch_being_synced(tmp_path):
     # A testing ISO whose container syncs stable resolves the wrong versions.
     written = write_mirrorlist(tmp_path, MANJARO_BRANCH="testing")
-    assert "Server = http://mirrors.manjaro.org/repo/testing/$repo/$arch" in written
+    assert "Server = https://mirrors.manjaro.org/repo/testing/$repo/$arch" in written
 
 
 def test_an_overridden_mirror_is_used_verbatim(tmp_path):
