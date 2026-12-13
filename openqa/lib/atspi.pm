@@ -1001,11 +1001,13 @@ sub _kill_process_groups {
 
 # testapi's script_run and upload_logs speak their own protocol on the serial
 # console and time out on this image, so guest commands and guest files travel
-# the marker path the rest of this module already relies on.
+# the marker path the rest of this module already relies on. With quiet => 1 a
+# timeout is left to the caller: wait_serial otherwise records it as a failed
+# step, which fails the module in the report even when the caller recovers.
 sub run_command {
-    my ($class, $command, $timeout) = @_;
+    my ($class, $command, $timeout, %options) = @_;
     select_console 'user-virtio-terminal';
-    my $exit_code = _run_guest_command($command, $timeout // 30);
+    my $exit_code = _run_guest_command($command, $timeout // 30, $options{quiet});
     select_console 'sut';
     return $exit_code;
 }
@@ -1022,7 +1024,7 @@ sub run_command_until {
 }
 
 sub upload_guest_file {
-    my ($class, $guest_path, $log_name) = @_;
+    my ($class, $guest_path, $log_name, %options) = @_;
     die "invalid guest path '$guest_path'"
       unless defined $guest_path && $guest_path =~ m{\A/[^\s'"]+\z};
     die "invalid uploaded log name '$log_name'"
@@ -1033,7 +1035,7 @@ sub upload_guest_file {
       '--form', shell_quote('upload=@' . $guest_path),
       '--form', shell_quote('upname=' . $log_name),
       shell_quote(autoinst_url("/uploadlog/$log_name"));
-    return $class->run_command($command, 120);
+    return $class->run_command($command, 120, %options);
 }
 
 sub _wait_for_exit_command {
@@ -1056,7 +1058,7 @@ sub _wait_for_exit_command {
 }
 
 sub _run_guest_command {
-    my ($command, $timeout) = @_;
+    my ($command, $timeout, $quiet) = @_;
     my $marker = sprintf('__OA_COMMAND_DONE_%d_%d__', $$, int(time * 1000) % 1_000_000);
     my $status_marker = sprintf('__OA_COMMAND_STATUS_%d_%d__', $$, int(time * 1000) % 1_000_000);
     my $wrapped = '{ ' . $command . '; code=$?; printf '
@@ -1066,7 +1068,7 @@ sub _run_guest_command {
     type_string $wrapped;
     send_key 'ret';
     my $status_regex = qr/(?:^|\r?\n)([0-9]+)\r?\n\Q$status_marker\E\r?\n\Q$marker\E/;
-    my $serial = wait_serial $status_regex, timeout => $timeout;
+    my $serial = wait_serial $status_regex, timeout => $timeout, quiet => $quiet;
     unless (defined $serial) {
         # The command may still be running in the foreground after the
         # serial wait expires. Interrupt it before issuing the next command.
@@ -1077,7 +1079,7 @@ sub _run_guest_command {
         # Generous on purpose: this only runs after a command already
         # overran, and failing to interrupt it leaves the console unusable
         # for every module that follows.
-        wait_serial $recovery_marker, no_regex => 1, timeout => 15;
+        wait_serial $recovery_marker, no_regex => 1, timeout => 15, quiet => $quiet;
         return undef;
     }
     my ($status) = $serial =~ $status_regex;
