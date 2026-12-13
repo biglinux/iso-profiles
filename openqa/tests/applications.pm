@@ -16,6 +16,7 @@ use guest_shell qw(marker_format shell_quote);
 my @application_metrics;
 my $metrics_uploaded = 0;
 my $metrics_upload_ok = 0;
+my $live_journal_uploaded = 0;
 my $kernel_version;
 my $application_context;
 my $desktop;
@@ -404,12 +405,55 @@ sub upload_application_metrics {
     return $metrics_upload_ok;
 }
 
+# The live journal lives in /run and is gone when the run ends. It holds what
+# failed beside the applications: services, core dumps, kernel warnings.
+# Evidence only: a failure here is recorded and never fails the run.
+sub upload_live_journal {
+    return if $live_journal_uploaded;
+    $live_journal_uploaded = 1;
+    my $collected = eval {
+        # Each command is bounded inside the guest, so a hang returns through
+        # the status marker instead of leaving the console to the recovery path.
+        my $written = atspi->run_command(
+            '{ printf "failed units:\n"; timeout -k 2 10 systemctl --failed --no-legend --plain;'
+              . ' printf "\nfailed user units:\n"; timeout -k 2 10 systemctl --user --failed --no-legend --plain;'
+              . ' printf "\ncore dumps:\n"; sudo -n timeout -k 2 10 coredumpctl list --no-pager;'
+              . ' printf "\njournal, warning and above:\n";'
+              . ' sudo -n timeout -k 2 20 journalctl -b -p warning --no-pager -o short-monotonic;'
+              . ' } >/tmp/openqa-live-journal.log 2>&1',
+            75, quiet => 1);
+        if (!defined $written) {
+            _record_info 'Live journal', 'Reading the journal timed out; live-journal.log may be partial';
+        }
+        elsif ($written != 0) {
+            _record_info 'Live journal', "journalctl exited with $written; live-journal.log may be partial";
+        }
+        my $uploaded = atspi->upload_guest_file(
+            '/tmp/openqa-live-journal.log', 'live-journal.log', quiet => 1);
+        die "live-journal.log was not uploaded\n" unless defined $uploaded && $uploaded == 0;
+        1;
+    };
+    return if $collected;
+    my $error = $@ || 'unknown error';
+    $error =~ s/\s+\z//;
+    eval { select_console 'sut' };
+    eval { _record_info 'Live journal', $error };
+}
+
 sub post_run_hook {
-    die 'Application metrics upload failed' unless upload_application_metrics;
+    my $metrics_ok = eval { upload_application_metrics };
+    my $metrics_error = $@;
+    upload_live_journal;
+    die 'Application metrics upload failed' . ($metrics_error ? ": $metrics_error" : '')
+      unless $metrics_ok;
 }
 
 sub post_fail_hook {
-    upload_application_metrics;
+    unless (eval { upload_application_metrics; 1 }) {
+        my $metrics_error = $@;
+        eval { _record_info 'Application metrics', $metrics_error };
+    }
+    upload_live_journal;
 }
 
 
