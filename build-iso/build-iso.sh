@@ -804,6 +804,47 @@ LSB
     assert_present "^mkiso_upstream_${upstream}(){" "$image"
 }
 
+# Rerun basestrap's install when a download is cut. The failed transaction
+# installed nothing, and pacman resumes the partial files from the cache, so a
+# rerun fetches only the rest; any other failure still stops the build.
+# pacman's stderr goes to a file, not a pipe: a daemon a scriptlet starts
+# would hold a pipe open.
+retry_interrupted_downloads() {
+    local basestrap="$1"
+    local install='if ! pacman -r "$newroot" -Sy "${pacman_args[@]}"; then
+    die '\''Failed to install packages to new root'\''
+fi'
+    local retrying
+    retrying=$(
+        cat <<'RETRY'
+# Added by BigLinux build-iso.sh
+max_attempts=5
+pacman_errors=$(mktemp)
+for ((attempt = 1; ; attempt++)); do
+    LC_ALL=C pacman --color=never -r "$newroot" -Sy "${pacman_args[@]}" 2>"$pacman_errors"
+    status=$?
+    cat "$pacman_errors" >&2
+    if (( status == 0 )); then
+        break
+    fi
+    if (( attempt == max_attempts )) || ! grep -q '^error: failed retrieving file' "$pacman_errors"; then
+        rm -f "$pacman_errors"
+        die 'Failed to install packages to new root'
+    fi
+    warning 'A download was interrupted; installing again (attempt %s of %s)' "$((attempt + 1))" "$max_attempts"
+done
+rm -f "$pacman_errors"
+RETRY
+    )
+    local script
+    script=$(<"$basestrap")
+    if [[ $script != *"$install"* ]]; then
+        die "basestrap no longer installs with the expected pacman call: $basestrap"
+    fi
+    printf '%s\n' "${script/"$install"/"$retrying"}" >"$basestrap"
+    assert_present '^max_attempts=' "$basestrap"
+}
+
 patch_manjaro_tools() {
     local iso=/usr/lib/manjaro-tools/util-iso.sh
     local image=/usr/lib/manjaro-tools/util-iso-image.sh
@@ -845,6 +886,7 @@ patch_manjaro_tools() {
 
     add_image_cleanups "$image" "$iso"
     keep_release_identity "$image"
+    retry_interrupted_downloads /usr/bin/basestrap
 
     # manjaro-live-setup must produce a usable live home (see the script).
     bash "$scriptDir/patch-live-setup.sh"
