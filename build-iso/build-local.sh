@@ -142,10 +142,12 @@ remove_copy() {
 trap remove_copy EXIT
 echo "==> Copying the checkout to $tmpDir (your clone stays clean)"
 # Without the output directory: it holds every ISO built so far, gigabytes the
-# engine never reads.
+# engine never reads. -p keeps the checkout's modes: a caller's umask 077 made
+# the overlays' files 0600, and the installed system's pacman then failed for
+# every user but root.
 mkdir "$tmpDir/iso-profiles"
 tar -C "$profilesRoot" --exclude=./output --exclude="./${outputDir#"$profilesRoot"/}" -cf - . |
-    tar -C "$tmpDir/iso-profiles" -xf -
+    tar -C "$tmpDir/iso-profiles" -xpf -
 
 echo "==> Building $distroname/$edition (kernel=$kernel mesa=$mesa secureboot=$secureboot) with $engine using $image"
 echo "==> The first build downloads a lot; expect 1-2 hours in total."
