@@ -152,10 +152,6 @@ exclude:
     reason: Account authentication UI requires a request from another process
   - desktop_id: snap-handle-link.desktop
     reason: Snap URI handler requires a snap URI argument
-  - desktop_id: urxvt.desktop
-    reason: rxvt-unicode has no accessibility support and exposes nothing to AT-SPI
-  - desktop_id: urxvtc.desktop
-    reason: urxvt client requires an already-running urxvtd daemon
   - desktop_id: wheelmap-geo-handler.desktop
     reason: Geographic URI handler requires a geo URI argument
   - desktop_id: xdg-desktop-portal-gtk.desktop
