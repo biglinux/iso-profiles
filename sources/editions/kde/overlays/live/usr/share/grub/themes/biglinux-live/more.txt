@@ -1,0 +1,78 @@
+# "More options" submenu, Legacy BIOS.
+# kept: a theme label cannot show a variable, so each boot mode has its file.
+title-text: ""
+desktop-color: "#000000"
+terminal-font: "Terminus Regular 16"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+
++ label {
+    left = 0
+    top = 6
+    width = 100%
+    height = 24
+    align = "center"
+    text = "More options"
+    color = "#ffffff"
+    font = "Terminus Bold 20"
+}
+
++ label {
+    left = 0
+    top = 30
+    width = 100%
+    height = 24
+    align = "center"
+    text = "LIVE MODE"
+    color = "#00c8f0"
+    font = "Terminus Bold 20"
+}
+
++ label {
+    left = 0
+    top = 52
+    width = 100%
+    height = 24
+    align = "center"
+    text = "Legacy BIOS"
+    color = "#c9ced6"
+    font = "Terminus Bold 20"
+}
+
++ boot_menu {
+    left = 50%-350
+    top = 78
+    width = 700
+    height = 100%-122
+
+    item_font = "Terminus Bold 20"
+    item_color = "#d5dae1"
+    selected_item_color = "#ffffff"
+
+    icon_width = 24
+    icon_height = 24
+    item_icon_space = 14
+    item_height = 28
+    item_padding = 14
+    item_spacing = 1
+
+    selected_item_pixmap_style = "select_*.png"
+    menu_pixmap_style = "boot_menu_*.png"
+    scrollbar = true
+    scrollbar_width = 20
+    scrollbar_thumb = "slider_*.png"
+}
+
++ label {
+    left = 0
+    top = 100%-36
+    width = 100%
+    height = 24
+    align = "center"
+    text = "↑ ↓  choose       Enter  select       Esc  back"
+    color = "#8b93a1"
+    font = "Terminus Regular 16"
+}
