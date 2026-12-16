@@ -9,6 +9,7 @@
 
 import subprocess
 
+import pytest
 from conftest import SCRIPTS
 
 ENGINE = SCRIPTS / "build-iso.sh"
@@ -109,6 +110,7 @@ def test_efi_images_use_signed_loader(tmp_path):
     assert "copy_secureboot_loader ${efi} ${img}" in text
     assert "copy_secureboot_loader ${mnt}/efi/boot ${img}" in text
     assert "local size=16M " in text
+    assert "mkfs.fat -n BIGLINUX " in text
     # The BIOS image is untouched.
     assert "-p ${prefix} biosdisk iso9660" in text
 
@@ -116,8 +118,8 @@ def test_efi_images_use_signed_loader(tmp_path):
 def test_shim_is_firmware_fallback_loader(tmp_path):
     proc, boot = patch(tmp_path)
     assert proc.returncode == 0, proc.stderr
-    target = tmp_path / "efi"
-    target.mkdir()
+    target = tmp_path / "root" / "efi" / "boot"
+    target.mkdir(parents=True)
     copied = run(f'source "{boot}"\ncopy_secureboot_loader "{target}" bootx64.efi')
     assert copied.returncode == 0, copied.stderr
     found = {p.name: p.read_text(encoding="utf-8") for p in target.iterdir()}
@@ -125,13 +127,20 @@ def test_shim_is_firmware_fallback_loader(tmp_path):
         "bootx64.efi": "BOOTX64.EFI\n",
         "mmx64.efi": "mmx64.efi\n",
         "grubx64.efi": "grubx64.efi\n",
-        "big-secureboot.der": "big-secureboot.der\n",
     }
+    key = tmp_path / "root" / "BIGLINUX-SECURE-BOOT-KEY.der"
+    assert key.read_text(encoding="utf-8") == "big-secureboot.der\n"
 
 
-def test_changed_upstream_stops_build(tmp_path):
-    changed = UPSTREAM.replace("-o ${mnt}/efi/boot/${img}", "-o ${mnt}/EFI/BOOT/${img}")
-    proc, _ = patch(tmp_path, changed)
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("-o ${mnt}/efi/boot/${img}", "-o ${mnt}/EFI/BOOT/${img}"),
+        ("-n MISO_EFI", "-n MISO_ESP"),
+    ],
+)
+def test_changed_upstream_stops_build(tmp_path, old, new):
+    proc, _ = patch(tmp_path, UPSTREAM.replace(old, new))
     assert proc.returncode != 0
     assert "expected" in proc.stderr
 
