@@ -638,24 +638,28 @@ install_secureboot_loader() {
 # manjaro-tools' prepare_grub builds an unsigned bootx64.efi twice, in the ISO's
 # /efi/boot and in efi.img, the partition the firmware reads. Both become the
 # loader above, and efi.img grows from 4M to hold it (shim, MokManager and a
-# GRUB that carries its fonts).
+# GRUB that carries its fonts). On a first start with Secure Boot on, the user
+# picks the certificate in MokManager, which lists volumes by label: efi.img is
+# labelled BIGLINUX and has the certificate at its root, as the ISO does.
 use_secureboot_loader() {
     local boot="$1"
     assert_present 'grub-mkimage .*-o ${efi}/${img} ' "$boot"
     assert_present 'grub-mkimage .*-o ${mnt}/efi/boot/${img} ' "$boot"
     assert_present 'local size=4M ' "$boot"
+    assert_present 'mkfs\.fat -n MISO_EFI ' "$boot"
     sed -i \
         -e 's|grub-mkimage .*-o \(${efi}\)/${img} .*|copy_secureboot_loader \1 ${img}|' \
         -e 's|grub-mkimage .*-o \(${mnt}/efi/boot\)/${img} .*|copy_secureboot_loader \1 ${img}|' \
-        -e 's|local size=4M |local size=16M |' "$boot"
+        -e 's|local size=4M |local size=16M |' \
+        -e 's|mkfs\.fat -n MISO_EFI |mkfs.fat -n BIGLINUX |' "$boot"
     # Unquoted heredoc: SECUREBOOT_LIVE is written in, the arguments are not.
     cat >>"$boot" <<LOADER
 
 # Added by BigLinux build-iso.sh
 copy_secureboot_loader() {
     install -m644 "$SECUREBOOT_LIVE/BOOTX64.EFI" "\$1/\$2"
-    install -m644 "$SECUREBOOT_LIVE/mmx64.efi" "$SECUREBOOT_LIVE/grubx64.efi" \\
-        "$SECUREBOOT_LIVE/big-secureboot.der" "\$1/"
+    install -m644 "$SECUREBOOT_LIVE/mmx64.efi" "$SECUREBOOT_LIVE/grubx64.efi" "\$1/"
+    install -m644 "$SECUREBOOT_LIVE/big-secureboot.der" "\$1/../../BIGLINUX-SECURE-BOOT-KEY.der"
 }
 LOADER
     assert_absent 'grub-mkimage .*-o ${efi}/' "$boot"
@@ -663,6 +667,7 @@ LOADER
     assert_present 'copy_secureboot_loader ${efi} ${img}' "$boot"
     assert_present 'copy_secureboot_loader ${mnt}/efi/boot ${img}' "$boot"
     assert_present 'local size=16M ' "$boot"
+    assert_present 'mkfs\.fat -n BIGLINUX ' "$boot"
 }
 
 #--- manjaro-tools patches ----------------------------------------------------
