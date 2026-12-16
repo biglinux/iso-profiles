@@ -45,7 +45,7 @@ hdparm
 
   # boot
     grub-theme-biglinux
-    plymouth-theme-biglinux
+    plymouth-theme-biglinux-lite
     timeshift
     grub-btrfs
     big-first-boot
