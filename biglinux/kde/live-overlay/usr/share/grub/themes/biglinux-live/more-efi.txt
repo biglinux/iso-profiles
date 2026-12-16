@@ -11,7 +11,7 @@ terminal-border: "0"
 
 + label {
     left = 0
-    top = 6
+    top = 10
     width = 100%
     height = 24
     align = "center"
@@ -21,22 +21,22 @@ terminal-border: "0"
 }
 
 + label {
-    left = 0
-    top = 30
-    width = 100%
+    left = 50%-350
+    top = 10
+    width = 200
     height = 24
-    align = "center"
+    align = "left"
     text = "LIVE MODE"
     color = "#00c8f0"
     font = "Terminus Bold 20"
 }
 
 + label {
-    left = 0
-    top = 52
-    width = 100%
+    left = 50%+50
+    top = 10
+    width = 300
     height = 24
-    align = "center"
+    align = "right"
     text = "UEFI  ·  Secure Boot: off"
     color = "#c9ced6"
     font = "Terminus Bold 20"
@@ -44,9 +44,9 @@ terminal-border: "0"
 
 + boot_menu {
     left = 50%-350
-    top = 78
+    top = 40
     width = 700
-    height = 100%-122
+    height = 100%-72
 
     item_font = "Terminus Bold 20"
     item_color = "#d5dae1"
@@ -55,9 +55,9 @@ terminal-border: "0"
     icon_width = 24
     icon_height = 24
     item_icon_space = 14
-    item_height = 27
-    item_padding = 14
-    item_spacing = 0
+    item_height = 28
+    item_padding = 8
+    item_spacing = 2
 
     selected_item_pixmap_style = "select_*.png"
     menu_pixmap_style = "boot_menu_*.png"
@@ -68,7 +68,7 @@ terminal-border: "0"
 
 + label {
     left = 0
-    top = 100%-36
+    top = 100%-28
     width = 100%
     height = 24
     align = "center"
