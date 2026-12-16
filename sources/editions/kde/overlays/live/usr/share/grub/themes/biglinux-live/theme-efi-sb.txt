@@ -1,0 +1,85 @@
+# Live ISO boot menu, UEFI with Secure Boot.
+# kept: a theme label cannot show a variable, so each boot mode has its file.
+title-text: ""
+desktop-color: "#000000"
+terminal-font: "Terminus Regular 16"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+
++ image {
+    top = 13%
+    left = 50%-50
+    file = "biglinux-grub.png"
+}
+
++ label {
+    left = 0
+    top = 13%+80
+    width = 100%
+    height = 24
+    align = "center"
+    text = "LIVE MODE"
+    color = "#00c8f0"
+    font = "Terminus Bold 20"
+}
+
++ label {
+    left = 0
+    top = 13%+104
+    width = 100%
+    height = 24
+    align = "center"
+    text = "UEFI  ·  Secure Boot: on"
+    color = "#c9ced6"
+    font = "Terminus Bold 20"
+}
+
++ boot_menu {
+    left = 50%-330
+    top = 40%
+    width = 660
+    height = 206
+
+    item_font = "Terminus Bold 20"
+    item_color = "#d5dae1"
+    selected_item_color = "#ffffff"
+
+    icon_width = 32
+    icon_height = 32
+    item_icon_space = 14
+    item_height = 46
+    item_padding = 16
+    item_spacing = 8
+
+    selected_item_pixmap_style = "select_*.png"
+    menu_pixmap_style = "boot_menu_*.png"
+    scrollbar = true
+    scrollbar_width = 20
+    scrollbar_thumb = "slider_*.png"
+}
+
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 40%+218
+    width = 100%
+    height = 24
+    align = "center"
+    text = "Starting option 1 in %d s. Press ↓ to stop."
+    color = "#8b93a1"
+    font = "Terminus Regular 16"
+}
+
++ label {
+    left = 0
+    top = 100%-36
+    width = 100%
+    height = 24
+    align = "center"
+    text = "↑ ↓  choose       Enter  select"
+    color = "#8b93a1"
+    font = "Terminus Regular 16"
+}

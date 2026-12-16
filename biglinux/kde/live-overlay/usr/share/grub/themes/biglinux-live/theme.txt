@@ -1,83 +1,85 @@
-# GRUB2 gfxmenu Linux theme
-# Designed for Rafael Ruscher <rruscher@gmail.com>
-# Global Property
+# Live ISO boot menu, Legacy BIOS.
+# kept: a theme label cannot show a variable, so each boot mode has its file.
 title-text: ""
-desktop-image: "background.png"
-desktop-color: "#001725"
-terminal-font: "Terminus Regular 14"
-terminal-box: "terminal_box_*.png"
+desktop-color: "#000000"
+terminal-font: "Terminus Regular 16"
 terminal-left: "0"
 terminal-top: "0"
 terminal-width: "100%"
 terminal-height: "100%"
 terminal-border: "0"
 
-#progress bar
-+ progress_bar {
-	# Progress box is 100x16
-	# Progress bar is  96x12 (i.e. border of 2 pixels)
-    id = "__timeout__"
-    left = 50%-100
-    top = 90%-38
-    width = 100
-    #height = 6
-    show_text = true
-    text = ""
-    font = "DejaVu Sans Regular 10"
-    bar_style       = "progress_*.png"
-    highlight_style = "progress_hl_*.png"
-}
-
-# logo
 + image {
-    top = 8%
+    top = 13%
     left = 50%-50
     file = "biglinux-grub.png"
 }
 
-# Show the boot menu
++ label {
+    left = 0
+    top = 13%+80
+    width = 100%
+    height = 24
+    align = "center"
+    text = "LIVE MODE"
+    color = "#00c8f0"
+    font = "Terminus Bold 20"
+}
+
++ label {
+    left = 0
+    top = 13%+104
+    width = 100%
+    height = 24
+    align = "center"
+    text = "Legacy BIOS"
+    color = "#c9ced6"
+    font = "Terminus Bold 20"
+}
+
 + boot_menu {
-  left = 0%
-  top = 28%
-  width = 100%
-  height = 62%
-  
-  item_font = "Unifont Regular 16"
-  item_color = "#ffffff"
-  
-  selected_item_color = "#00ffff"
-  
-  item_icon_space = 5
-  item_height = 36
-  
-  item_padding = 5
-  item_spacing = 5
-  
-  selected_item_pixmap_style = "select_*.png"
-  
-  menu_pixmap_style = "boot_menu_*.png"
-  scrollbar = true
-  scrollbar_width = 20
-  scrollbar_thumb = "slider_*.png"
-  
+    left = 50%-330
+    top = 40%
+    width = 660
+    height = 206
+
+    item_font = "Terminus Bold 20"
+    item_color = "#d5dae1"
+    selected_item_color = "#ffffff"
+
+    icon_width = 32
+    icon_height = 32
+    item_icon_space = 14
+    item_height = 46
+    item_padding = 16
+    item_spacing = 8
+
+    selected_item_pixmap_style = "select_*.png"
+    menu_pixmap_style = "boot_menu_*.png"
+    scrollbar = true
+    scrollbar_width = 20
+    scrollbar_thumb = "slider_*.png"
 }
 
-+ image {
-  top = 100%-50
-  left = 50%-240
-  width = 480
-  height = 42
-  file = "info.png"
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 40%+218
+    width = 100%
+    height = 24
+    align = "center"
+    text = "Starting option 1 in %d s. Press ↓ to stop."
+    color = "#8b93a1"
+    font = "Terminus Regular 16"
 }
 
-# Show a countdown message using the label component
-#+ label {
-#  top = 82%
-#  left = 20%
-#  width = 60%
-#  align = "center"
-#  id = "__timeout__"
-#  text = "Inicializando em %d segundos"
-#  color = "#cccccc"
-#  font = "Unifont Regular 16"
-#}
++ label {
+    left = 0
+    top = 100%-36
+    width = 100%
+    height = 24
+    align = "center"
+    text = "↑ ↓  choose       Enter  select"
+    color = "#8b93a1"
+    font = "Terminus Regular 16"
+}
