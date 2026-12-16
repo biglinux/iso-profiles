@@ -109,7 +109,7 @@ hdparm
 
   # boot
     grub-theme-biglinux
-    plymouth-theme-biglinux-lite
+    plymouth-theme-biglinux
     grub-btrfs
     big-first-boot
 
