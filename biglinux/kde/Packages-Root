@@ -223,6 +223,7 @@ sshfs  # remote filesystem browser
 ## Sound/Audio/Video
 # BigLinux
   # pipewire-jack-dropin  # REMOVER ?
+  bigsound
 alsa-firmware
 alsa-utils
 gst-libav
@@ -359,8 +360,6 @@ powertop
   biglinux-bash-config
   biglinux-zsh-config
   bigocrpdf
-    tesseract-data-spa
-    tesseract-data-por
     tesseract-data-eng
   tts-biglinux
     rhvoice-voice-leticia-f123
