@@ -10,14 +10,14 @@ terminal-height: "100%"
 terminal-border: "0"
 
 + image {
-    top = 13%
+    top = 9%
     left = 50%-50
     file = "biglinux-grub.png"
 }
 
 + label {
     left = 0
-    top = 13%+80
+    top = 9%+80
     width = 100%
     height = 24
     align = "center"
@@ -28,7 +28,7 @@ terminal-border: "0"
 
 + label {
     left = 0
-    top = 13%+104
+    top = 9%+104
     width = 100%
     height = 24
     align = "center"
@@ -39,9 +39,9 @@ terminal-border: "0"
 
 + boot_menu {
     left = 50%-330
-    top = 40%
+    top = 35%
     width = 660
-    height = 206
+    height = 39%
 
     item_font = "Terminus Bold 20"
     item_color = "#d5dae1"
@@ -52,7 +52,7 @@ terminal-border: "0"
     item_icon_space = 14
     item_height = 46
     item_padding = 16
-    item_spacing = 8
+    item_spacing = 11
 
     selected_item_pixmap_style = "select_*.png"
     menu_pixmap_style = "boot_menu_*.png"
@@ -64,7 +64,7 @@ terminal-border: "0"
 + label {
     id = "__timeout__"
     left = 0
-    top = 40%+218
+    top = 74%+12
     width = 100%
     height = 24
     align = "center"
