@@ -20,6 +20,12 @@ tells you it was doomed from the start.
 
 ---
 
+## Secure Boot
+
+With Secure Boot on, the first start from the USB stick asks you to add the
+BigLinux key, once per computer.
+[Using BigLinux with Secure Boot](SECURE-BOOT.md) shows each screen.
+
 ## Automated ISO validation
 
 The GitHub **Build ISO** workflow keeps each new ISO unpublished until an
