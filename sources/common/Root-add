@@ -203,7 +203,6 @@ ttf-lato
   pacman-cleancache
   force-upgrade
   big-pkg-installer
-  rpmtoarch
 pamac-gtk
 pamac-cli
 # # # manjaro-application-utility
