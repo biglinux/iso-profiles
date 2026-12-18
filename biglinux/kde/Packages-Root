@@ -267,7 +267,6 @@ ttf-lato
   pacman-cleancache
   force-upgrade
   big-pkg-installer
-  rpmtoarch
 pamac-gtk
 pamac-cli
 # # # manjaro-application-utility
@@ -366,7 +365,6 @@ powertop
     rhvoice-brazilian-portuguese-complementary-dict-biglinux
     rhvoice-voice-evgeniy-eng
 perl-file-mimeinfo
-zensu
 libappindicator
 xdg-user-dirs
 xdg-desktop-portal-kde
@@ -402,10 +400,8 @@ automake
 autoconf
 libtool
 
-## System recovery and sound, in place of Timeshift and JamesDSP
-# Here and not in Desktop-add: XivaStudio copies KDE's desktop list, and
-# bigsound conflicts with the noise reduction packages it keeps. big-recovery
-# comes with big-grub-config.
+## System recovery, in place of Timeshift
+# Here and not in Desktop-add, which XivaStudio copies.
+# big-recovery comes with big-grub-config.
 big-recovery
 big-grub-config
-bigsound
