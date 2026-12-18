@@ -203,7 +203,6 @@ ttf-lato
   pacman-cleancache
   force-upgrade
   big-pkg-installer
-  rpmtoarch
 pamac-gtk
 pamac-cli
 # # # manjaro-application-utility
@@ -302,7 +301,6 @@ powertop
     rhvoice-brazilian-portuguese-complementary-dict-biglinux
     rhvoice-voice-evgeniy-eng
 perl-file-mimeinfo
-zensu
 libappindicator
 xdg-user-dirs
 xdg-desktop-portal-kde
