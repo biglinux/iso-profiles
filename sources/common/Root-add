@@ -205,6 +205,11 @@ ttf-lato
   big-pkg-installer
 pamac-gtk
 pamac-cli
+# big-first-boot removes the translations the installed system's language does not use
+pamac-description-de
+pamac-description-es
+pamac-description-fr
+pamac-description-pt-br
 # # # manjaro-application-utility
 
 #Better wine support
