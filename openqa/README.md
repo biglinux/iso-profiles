@@ -23,8 +23,8 @@ a real regression and fails the gate.
 | `live` | BIOS | live session only; local use, not part of the gate |
 
 The installed-system modules check Plasma Login, the lock screen and an
-authorization prompt with Orca, system health, security posture (reported, not
-blocking) and the installed applications listed under `critical` in the policy. GRUB is not tested on its own: if it is broken,
+authorization prompt with Orca, system health (including a Btrfs root mounted
+from the `@` subvolume), security posture (reported, not blocking) and the installed applications listed under `critical` in the policy. GRUB is not tested on its own: if it is broken,
 nothing boots and the first module times out.
 
 Both the live desktop and the installed system have to be Wayland sessions; an

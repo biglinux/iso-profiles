@@ -79,6 +79,12 @@ SHELL
     my ($root_source, $root_fstype, $release_present, $failed_units, $overlay_root, $brave_present, $efi_present, $efi_mount, $efi_boot, $failed_unit_names) = $result =~ /__OA_INSTALLED_HEALTH__root=([^;]*);type=([^;]*);release=(\d+);failed=(\d+);overlay=(\d+);brave=(\d+);efi=(\d+);efi_mount=(\d+);efi_boot=(\d+);units=([^_]*)__/;
     die 'The installed root filesystem is missing or still uses overlayfs'
       unless $root_source =~ m{^/dev/} && $root_fstype ne 'overlay' && !$overlay_root;
+    # Snapshots and the subvolume layout of BigLinux depend on a Btrfs root
+    # mounted from @.
+    die "The installed root filesystem is $root_fstype, not Btrfs"
+      unless $root_fstype eq 'btrfs';
+    die "The installed root is $root_source, not the Btrfs subvolume \@"
+      unless $root_source =~ m{\[/\@\]\z};
     die 'The installed system is missing /etc/big-release' unless $release_present;
     # Name them: a bare count sends whoever reads the report digging through
     # the uploaded log to learn whether the ISO is broken or a unit merely has
