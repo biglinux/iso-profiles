@@ -18,7 +18,8 @@ sub test_flags {
 # it. Both the English and the translated name are listed: the wizard switches
 # language the moment one is chosen, and the probe folds case and accents.
 my %PAGE = (
-    language => ['Search for a language', 'Pesquise um idioma'],
+    # Older wizards name the language page after its search box.
+    language => ['Choose your language', 'Escolha seu idioma', 'Search for a language', 'Pesquisar um idioma'],
     keyboard => ['Choose Your Keyboard Layout', 'Escolha o layout do teclado'],
     layout => ['Choose a Desktop Layout', 'Escolha um layout da área de trabalho'],
     theme => ['Choose a System Theme', 'Escolha um tema do sistema'],
